@@ -8,7 +8,14 @@ import { initHomeWidgets } from './home/homeWidgets.js';
 import { initWeather } from './home/weather.js';
 import { initFocusWidget } from './home/focusWidget.js';
 import { initCompras } from './compras/index.js';
-import { state, getStats, setActiveTab, setFilter, isStandaloneComprasApp } from './compras/store.js';
+import {
+  state,
+  getStats,
+  setActiveTab,
+  setFilter,
+  isStandaloneComprasApp,
+  tryLocalRecovery,
+} from './compras/store.js';
 
 initOverlayEscape();
 
@@ -23,7 +30,7 @@ if (comprasOnly) {
   document.title = 'Compras & Planejamento';
 
   initCompras();
-  initSync();
+  tryLocalRecovery().finally(() => initSync());
 
   if (window.location.protocol === 'https:' && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
@@ -88,7 +95,7 @@ if (comprasOnly) {
       setActiveView('compras');
     },
   });
-  initSync();
+  tryLocalRecovery().finally(() => initSync());
 
   const initialStats = getStats();
   updateRailBadge(initialStats.pendingCount, initialStats.pendingSum, initialStats.nowCount);

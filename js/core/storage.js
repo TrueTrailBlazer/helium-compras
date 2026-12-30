@@ -19,6 +19,9 @@ export const STORAGE_KEYS = {
   comprasSyncKey: 'helium_compras_sync_key_v1',
   comprasUpdatedAt: 'helium_compras_updated_at_v1',
   comprasDeviceId: 'helium_compras_device_id_v1',
+  comprasSyncedVaultId: 'helium_compras_synced_vault_v1',
+  comprasSafetyBackup: 'helium_compras_safety_backup_v1',
+  comprasLocalRecovered: 'helium_compras_local_recovered_v1',
 };
 
 export function readStorage(key, fallback = '') {

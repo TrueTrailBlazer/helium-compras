@@ -8,6 +8,7 @@ import {
   getLocalUpdatedAt,
   getSyncSnapshot,
   applySyncSnapshot,
+  mergeRemoteAndLocalSnapshots,
 } from '../compras/store.js';
 
 const KEY_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -72,6 +73,16 @@ export function getSavedSyncKey() {
 
 export function getSyncStatus() {
   return { ...syncStatus };
+}
+
+function hasSyncedWithVault(vaultId) {
+  return Boolean(vaultId) && readStorage(STORAGE_KEYS.comprasSyncedVaultId, '') === vaultId;
+}
+
+function markSyncedWithVault(vaultId) {
+  if (vaultId) {
+    writeStorage(STORAGE_KEYS.comprasSyncedVaultId, vaultId);
+  }
 }
 
 function setSyncStatus(next) {
@@ -310,15 +321,16 @@ async function reconcileSync({ forcePush = false } = {}) {
     }
     const creds = activeCreds;
     const rows = await pullVault(creds);
+    const localHasItems = state.items.length > 0 || state.trash.length > 0;
+    const alreadyLinked = hasSyncedWithVault(creds.vaultId);
 
     if (rows.length === 0) {
-      const hasLocalData =
-        state.items.length > 0 || state.trash.length > 0 || getLocalUpdatedAt() > 0;
-      if (hasLocalData) {
+      if (localHasItems) {
         const pushAt = Math.max(getLocalUpdatedAt(), Date.now());
         writeStorage(STORAGE_KEYS.comprasUpdatedAt, String(pushAt));
         await pushVault(creds, getSyncSnapshot(), pushAt);
         sendBroadcastUpdate(pushAt);
+        markSyncedWithVault(creds.vaultId);
       }
       hasPendingPush = false;
       setSyncStatus({ status: 'synced', lastSyncedAt: Date.now(), message: '' });
@@ -326,15 +338,40 @@ async function reconcileSync({ forcePush = false } = {}) {
       const row = rows[0];
       const remoteMs = Date.parse(row.updated_at) || 0;
       const localMs = getLocalUpdatedAt();
+      const remoteItemsLen = Array.isArray(row.payload?.items) ? row.payload.items.length : 0;
+      const remoteTrashLen = Array.isArray(row.payload?.trash) ? row.payload.trash.length : 0;
+      const remoteHasItems = remoteItemsLen > 0 || remoteTrashLen > 0;
 
-      if (forcePush || (hasPendingPush && localMs > remoteMs)) {
-        const pushAt = Math.max(localMs, Date.now());
+      if (!alreadyLinked) {
+        if (remoteHasItems && !localHasItems) {
+          applySyncSnapshot(row.payload, remoteMs);
+          markSyncedWithVault(creds.vaultId);
+        } else if (!remoteHasItems && localHasItems) {
+          const pushAt = Math.max(localMs, remoteMs + 1, Date.now());
+          writeStorage(STORAGE_KEYS.comprasUpdatedAt, String(pushAt));
+          await pushVault(creds, getSyncSnapshot(), pushAt);
+          sendBroadcastUpdate(pushAt);
+          markSyncedWithVault(creds.vaultId);
+        } else if (remoteHasItems && localHasItems) {
+          const needsPush = mergeRemoteAndLocalSnapshots(row.payload, remoteMs);
+          if (needsPush) {
+            const pushAt = Math.max(getLocalUpdatedAt(), remoteMs + 1, Date.now());
+            writeStorage(STORAGE_KEYS.comprasUpdatedAt, String(pushAt));
+            await pushVault(creds, getSyncSnapshot(), pushAt);
+            sendBroadcastUpdate(pushAt);
+          }
+          markSyncedWithVault(creds.vaultId);
+        }
+      } else if (!forcePush && !hasPendingPush && remoteHasItems && !localHasItems) {
+        applySyncSnapshot(row.payload, remoteMs);
+      } else if (forcePush || (hasPendingPush && localMs > remoteMs)) {
+        const pushAt = Math.max(localMs, remoteMs + 1, Date.now());
         writeStorage(STORAGE_KEYS.comprasUpdatedAt, String(pushAt));
         await pushVault(creds, getSyncSnapshot(), pushAt);
         sendBroadcastUpdate(pushAt);
       } else if (remoteMs > localMs) {
         applySyncSnapshot(row.payload, remoteMs);
-      } else if (localMs > remoteMs) {
+      } else if (localMs > remoteMs && localHasItems) {
         await pushVault(creds, getSyncSnapshot(), localMs);
         sendBroadcastUpdate(localMs);
       }
@@ -387,6 +424,7 @@ export function disconnectSync() {
   }
   hasPendingPush = false;
   removeStorage(STORAGE_KEYS.comprasSyncKey);
+  removeStorage(STORAGE_KEYS.comprasSyncedVaultId);
   activeCreds = null;
   closeRealtime();
   setSyncStatus({ status: 'off', lastSyncedAt: 0, message: '' });

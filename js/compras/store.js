@@ -198,10 +198,16 @@ export function getLocalUpdatedAt() {
 
 function markLocalMutation() {
   if (suppressMutationHook) return;
-  const now = Date.now();
+  const prev = getLocalUpdatedAt();
+  const now = Math.max(Date.now(), prev + 1);
   writeStorage(STORAGE_KEYS.comprasUpdatedAt, String(now));
   mutationListeners.forEach((fn) => fn(now));
 }
+
+const hasDataOrLinked = () =>
+  state.items.length > 0 ||
+  state.trash.length > 0 ||
+  Boolean(readStorage(STORAGE_KEYS.comprasSyncedVaultId, ''));
 
 // --- Persistência interna ---
 const persistItems = () => {
@@ -222,7 +228,7 @@ const persistColOrder = () => {
 };
 const persistColWidths = () => {
   writeJson(STORAGE_KEYS.comprasColWidths, state.columnWidths);
-  markLocalMutation();
+  if (hasDataOrLinked()) markLocalMutation();
 };
 const persistColLabels = () => {
   writeJson(STORAGE_KEYS.comprasColLabels, state.colLabels);
@@ -238,7 +244,7 @@ const persistDateFormat = () => {
 };
 const persistViewMode = () => {
   writeStorage(STORAGE_KEYS.comprasViewMode, state.viewMode);
-  markLocalMutation();
+  if (hasDataOrLinked()) markLocalMutation();
 };
 
 // --- Seletores / Helpers de leitura ---
@@ -807,7 +813,7 @@ export function setDateFormat(formatId) {
 const VALID_THEMES = new Set(['default', 'oled', 'midnight', 'cinema']);
 
 export function getSyncSnapshot() {
-  return {
+  const snapshot = {
     version: 4,
     viewMode: state.viewMode,
     categories: state.categories,
@@ -818,8 +824,14 @@ export function getSyncSnapshot() {
     columnWidths: state.columnWidths,
     items: state.items,
     trash: state.trash,
-    theme: readStorage(STORAGE_KEYS.theme, 'default'),
   };
+  const storedTheme = readStorage(STORAGE_KEYS.theme, '');
+  if (!isStandaloneComprasApp()) {
+    snapshot.theme = storedTheme || 'default';
+  } else if (storedTheme) {
+    snapshot.theme = storedTheme;
+  }
+  return snapshot;
 }
 
 function applyParsedData(parsed, nextItems, nextTrash) {
@@ -902,13 +914,26 @@ export function applySyncSnapshot(parsed, remoteUpdatedAtMs) {
     ? parsed.trash.map(normalizeItem).filter(Boolean)
     : [];
 
+  if (
+    (state.items.length > 0 || state.trash.length > 0) &&
+    nextItems.length === 0 &&
+    nextTrash.length === 0
+  ) {
+    writeJson(STORAGE_KEYS.comprasSafetyBackup, {
+      savedAt: Date.now(),
+      snapshot: getSyncSnapshot(),
+    });
+  }
+
   suppressMutationHook = true;
   try {
     applyParsedData(parsed, nextItems, nextTrash);
     if (Number.isFinite(remoteUpdatedAtMs) && remoteUpdatedAtMs > 0) {
       writeStorage(STORAGE_KEYS.comprasUpdatedAt, String(Math.round(remoteUpdatedAtMs)));
     }
-    if (typeof parsed.theme === 'string' && VALID_THEMES.has(parsed.theme)) {
+    const shouldApplyTheme =
+      !isStandaloneComprasApp() || Boolean(readStorage(STORAGE_KEYS.theme, ''));
+    if (shouldApplyTheme && typeof parsed.theme === 'string' && VALID_THEMES.has(parsed.theme)) {
       writeStorage(STORAGE_KEYS.theme, parsed.theme);
       window.dispatchEvent(
         new CustomEvent('helium:theme-external', { detail: { theme: parsed.theme } })
@@ -919,6 +944,107 @@ export function applySyncSnapshot(parsed, remoteUpdatedAtMs) {
   }
   notify();
   return true;
+}
+
+export function mergeRemoteAndLocalSnapshots(remotePayload, remoteUpdatedAtMs) {
+  const safeRemote = remotePayload && typeof remotePayload === 'object' ? remotePayload : {};
+  const remoteItems = Array.isArray(safeRemote.items)
+    ? safeRemote.items.map(normalizeItem).filter(Boolean)
+    : [];
+  const remoteTrash = Array.isArray(safeRemote.trash)
+    ? safeRemote.trash.map(normalizeItem).filter(Boolean)
+    : [];
+
+  const remoteItemIds = new Set(remoteItems.map((it) => it.id));
+  const remoteTrashIds = new Set(remoteTrash.map((it) => it.id));
+
+  const mergedItems = [...remoteItems];
+  state.items.forEach((it) => {
+    if (!remoteItemIds.has(it.id) && !remoteTrashIds.has(it.id)) {
+      mergedItems.push(it);
+    }
+  });
+
+  const mergedItemIds = new Set(mergedItems.map((it) => it.id));
+  const mergedTrash = [...remoteTrash];
+  state.trash.forEach((it) => {
+    if (!mergedItemIds.has(it.id) && !remoteTrashIds.has(it.id)) {
+      mergedTrash.push(it);
+    }
+  });
+
+  const remoteCats = Array.isArray(safeRemote.categories)
+    ? safeRemote.categories
+        .filter((c) => c && typeof c.name === 'string' && c.name.trim())
+        .map((c) => ({ name: c.name.trim(), color: sanitizeColor(c.color) }))
+    : [];
+  const catNames = new Set(remoteCats.map((c) => c.name));
+  const mergedCats = [...remoteCats];
+  state.categories.forEach((c) => {
+    if (!catNames.has(c.name)) {
+      mergedCats.push({ name: c.name, color: sanitizeColor(c.color) });
+      catNames.add(c.name);
+    }
+  });
+
+  const mergedPayload = {
+    ...safeRemote,
+    categories: mergedCats.length > 0 ? mergedCats : state.categories,
+  };
+
+  suppressMutationHook = true;
+  try {
+    applyParsedData(mergedPayload, mergedItems, mergedTrash);
+    const nextTs = Math.max(getLocalUpdatedAt(), Number(remoteUpdatedAtMs) || 0);
+    if (nextTs > 0) {
+      writeStorage(STORAGE_KEYS.comprasUpdatedAt, String(Math.round(nextTs)));
+    }
+    const shouldApplyTheme =
+      !isStandaloneComprasApp() || Boolean(readStorage(STORAGE_KEYS.theme, ''));
+    if (
+      shouldApplyTheme &&
+      typeof safeRemote.theme === 'string' &&
+      VALID_THEMES.has(safeRemote.theme)
+    ) {
+      writeStorage(STORAGE_KEYS.theme, safeRemote.theme);
+      window.dispatchEvent(
+        new CustomEvent('helium:theme-external', { detail: { theme: safeRemote.theme } })
+      );
+    }
+  } finally {
+    suppressMutationHook = false;
+  }
+  notify();
+
+  return mergedItems.length !== remoteItems.length || mergedTrash.length !== remoteTrash.length;
+}
+
+export async function tryLocalRecovery() {
+  if (typeof window === 'undefined' || window.location?.protocol !== 'chrome-extension:') {
+    return false;
+  }
+  if (state.items.length > 0 || state.trash.length > 0) {
+    return false;
+  }
+  if (readStorage(STORAGE_KEYS.comprasLocalRecovered, '')) {
+    return false;
+  }
+  try {
+    const res = await fetch('./local-recovery.json', { cache: 'no-store' });
+    if (!res || !res.ok) return false;
+    const data = await res.json();
+    if (!data || typeof data !== 'object' || !Array.isArray(data.items) || data.items.length === 0) {
+      return false;
+    }
+    const ok = applySyncSnapshot(data, Date.now());
+    if (ok) {
+      writeStorage(STORAGE_KEYS.comprasLocalRecovered, '1');
+      showToast('Lista recuperada com sucesso');
+    }
+    return ok;
+  } catch {
+    return false;
+  }
 }
 
 export function exportBackup() {
