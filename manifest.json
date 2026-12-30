@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Helium New Tab",
+  "version": "1.0.0",
+  "description": "Nova aba minimalista com buscas no Letterboxd e YouTube, clima, atalhos e lista de compras.",
+  "icons": {
+    "16": "icons/helium-tab-16.png",
+    "32": "icons/helium-tab-32.png",
+    "48": "icons/helium-48.png",
+    "128": "icons/helium-128.png",
+    "256": "icons/helium-256.png"
+  },
+  "chrome_url_overrides": {
+    "newtab": "index.html"
+  }
+}

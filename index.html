@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/svg+xml" href="icons/helium-tab.svg" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f1216" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/pwa-192.png" />
+  <title>Nova Aba</title>
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/home.css" />
+  <link rel="stylesheet" href="styles/compras.css" />
+</head>
+<body>
+  <!-- Controle de Tema (fixo no topo direito) -->
+  <div class="top-controls">
+    <button type="button" class="theme-btn" id="theme-toggle" title="Tema e papel de parede" aria-label="Tema e papel de parede">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="13.5" cy="6.5" r=".5" fill="currentColor"></circle>
+        <circle cx="17.5" cy="10.5" r=".5" fill="currentColor"></circle>
+        <circle cx="8.5" cy="7.5" r=".5" fill="currentColor"></circle>
+        <circle cx="6.5" cy="12.5" r=".5" fill="currentColor"></circle>
+        <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z"></path>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Faixa lateral direita: abre Compras deslizando -->
+  <button type="button" class="side-rail side-rail-right" id="compras-rail" title="Abrir Compras & Planejamento" aria-label="Abrir Compras e Planejamento">
+    <span class="rail-arrow" aria-hidden="true">‹</span>
+    <span class="rail-icon" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="9" cy="21" r="1"></circle>
+        <circle cx="20" cy="21" r="1"></circle>
+        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+      </svg>
+    </span>
+    <span class="rail-label">Compras</span>
+    <span class="rail-badge" id="compras-rail-badge"></span>
+  </button>
+
+  <!-- Faixa lateral esquerda: volta à Nova Aba deslizando -->
+  <button type="button" class="side-rail side-rail-left" id="home-rail" title="Voltar para Nova Aba" aria-label="Voltar para Nova Aba">
+    <span class="rail-arrow" aria-hidden="true">›</span>
+  </button>
+
+  <!-- Popover de Tema e Papel de Parede -->
+  <div class="theme-popover" id="theme-popover">
+    <div class="theme-popover-title">Aparência</div>
+    <div class="theme-options">
+      <button type="button" class="theme-chip" data-theme="default">Grafite</button>
+      <button type="button" class="theme-chip" data-theme="oled">OLED Preto</button>
+      <button type="button" class="theme-chip" data-theme="midnight">Meia-noite</button>
+      <button type="button" class="theme-chip" data-theme="cinema">Cinema</button>
+    </div>
+    <div class="theme-popover-title">Papel de parede</div>
+    <div class="wallpaper-actions">
+      <button type="button" class="wallpaper-action-btn" id="wallpaper-pick">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect>
+          <circle cx="9" cy="9" r="2"></circle>
+          <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path>
+        </svg>
+        <span>Escolher foto</span>
+      </button>
+      <button type="button" class="wallpaper-action-btn wallpaper-remove-btn" id="wallpaper-remove" hidden>Remover</button>
+    </div>
+    <div class="wallpaper-name" id="wallpaper-name" hidden></div>
+    <input type="file" id="wallpaper-file" accept="image/*" hidden />
+  </div>
+
+  <div class="views-viewport">
+    <div class="views-track">
+      <!-- Visão 1: Nova Aba -->
+      <section class="view-panel view-home" id="view-home" aria-label="Nova Aba">
+        <main class="shell">
+          <header class="header">
+            <div class="clock" id="clock">00:00</div>
+            <div class="sub-header">
+              <span id="date"></span>
+              <button type="button" class="weather-pill" id="weather-pill" title="Abrir previsão completa">
+                <span id="pill-icon">☁️</span>
+                <span id="pill-temp">--°C</span>
+                <span class="city-tag" id="pill-city">Campo Grande</span>
+              </button>
+            </div>
+          </header>
+
+          <section class="search-row">
+            <!-- Letterboxd -->
+            <form class="search-box letterboxd" id="lb-form">
+              <span class="search-icon lb-dots" aria-hidden="true">
+                <span class="d1"></span>
+                <span class="d2"></span>
+                <span class="d3"></span>
+              </span>
+              <input
+                id="lb-input"
+                type="text"
+                placeholder="Buscar filme no Letterboxd..."
+                autocomplete="off"
+              />
+              <button
+                type="button"
+                class="direct-toggle"
+                id="lb-direct"
+                title="Quando ativo, tenta abrir direto a página do 1º filme"
+              >
+                Direto
+              </button>
+            </form>
+
+            <!-- YouTube -->
+            <form class="search-box youtube" action="https://www.youtube.com/results" method="GET">
+              <span class="search-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24">
+                  <path fill="#FF0000" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31.2 31.2 0 0 0 0 12a31.2 31.2 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31.2 31.2 0 0 0 24 12a31.2 31.2 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z"/>
+                </svg>
+              </span>
+              <input
+                id="yt-input"
+                type="text"
+                name="search_query"
+                placeholder="Buscar no YouTube..."
+                autocomplete="off"
+              />
+            </form>
+          </section>
+
+          <section class="shortcuts-section">
+            <div class="section-title">
+              <span>Atalhos</span>
+            </div>
+            <div class="shortcuts-grid" id="shortcuts-grid"></div>
+          </section>
+
+          <form class="quick-capture-pill" id="home-focus-form" aria-label="Anotar compra rápida">
+            <span class="quick-capture-plus" aria-hidden="true">+</span>
+            <input
+              type="text"
+              id="home-focus-input"
+              placeholder="Anotar compra..."
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="quick-capture-count"
+              id="home-focus-open"
+              title="Ver compras imediatas"
+              hidden
+            ></button>
+          </form>
+        </main>
+      </section>
+
+      <!-- Visão 2: Compras & Planejamento (full-width 21:9 + notebook) -->
+      <section class="view-panel view-compras" id="view-compras" aria-label="Compras e Planejamento">
+        <div class="compras-page">
+          <header class="compras-topbar">
+            <div class="compras-topbar-left">
+              <h1 class="compras-title">
+                <span class="compras-title-icon" aria-hidden="true">
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="9" cy="21" r="1"></circle>
+                    <circle cx="20" cy="21" r="1"></circle>
+                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                  </svg>
+                </span>
+                Compras &amp; Planejamento
+              </h1>
+            </div>
+
+            <div class="compras-topbar-actions">
+              <button type="button" class="c-btn c-btn-ghost c-btn-icon sync-trigger-btn" id="btn-sync" title="Sincronização PC e Celular" aria-label="Sincronização na nuvem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"></path>
+                </svg>
+                <span class="sync-status-dot" id="sync-status-dot" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="c-btn c-btn-ghost c-btn-icon" id="btn-edit-mode" title="Personalizar colunas, categorias e datas" aria-label="Personalizar tabela">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="21" x2="14" y1="4" y2="4"></line>
+                  <line x1="10" x2="3" y1="4" y2="4"></line>
+                  <line x1="21" x2="12" y1="12" y2="12"></line>
+                  <line x1="8" x2="3" y1="12" y2="12"></line>
+                  <line x1="21" x2="16" y1="20" y2="20"></line>
+                  <line x1="12" x2="3" y1="20" y2="20"></line>
+                  <line x1="14" x2="14" y1="2" y2="6"></line>
+                  <line x1="8" x2="8" y1="10" y2="14"></line>
+                  <line x1="16" x2="16" y1="18" y2="22"></line>
+                </svg>
+              </button>
+              <button type="button" class="c-btn c-btn-ghost c-btn-icon" id="btn-import" title="Importar backup JSON" aria-label="Importar backup JSON">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" x2="12" y1="3" y2="15"></line>
+                </svg>
+              </button>
+              <button type="button" class="c-btn c-btn-ghost c-btn-icon" id="btn-export" title="Exportar backup JSON" aria-label="Exportar backup JSON">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" x2="12" y1="15" y2="3"></line>
+                </svg>
+              </button>
+              <button type="button" class="c-btn c-btn-primary c-btn-icon" id="btn-new-item" title="Novo item (n)" aria-label="Novo item">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" x2="12" y1="5" y2="19"></line>
+                  <line x1="5" x2="19" y1="12" y2="12"></line>
+                </svg>
+              </button>
+              <input type="file" id="import-file" accept=".json,application/json" hidden />
+            </div>
+          </header>
+
+          <div class="compras-tabs-bar">
+            <div class="compras-tabs-left">
+              <div class="compras-tabs" id="compras-tabs" role="tablist" aria-label="Listas de compras">
+                <button type="button" class="compras-tab active" data-tab="pending" role="tab" aria-selected="true">
+                  <span>A Comprar</span>
+                  <span class="tab-count" id="tab-count-pending">0</span>
+                </button>
+                <button type="button" class="compras-tab" data-tab="bought" role="tab" aria-selected="false">
+                  <span>Comprados</span>
+                  <span class="tab-count" id="tab-count-bought">0</span>
+                </button>
+                <button type="button" class="compras-tab" data-tab="trash" role="tab" aria-selected="false">
+                  <span>Excluídos</span>
+                  <span class="tab-count" id="tab-count-trash">0</span>
+                </button>
+              </div>
+              <button type="button" class="c-btn c-btn-danger btn-empty-trash" id="btn-empty-trash" hidden>Esvaziar excluídos</button>
+            </div>
+
+            <section class="kpi-bar" aria-label="Resumo financeiro">
+              <div class="kpi-item">
+                <span class="kpi-dot" aria-hidden="true"></span>
+                <div class="kpi-text">
+                  <span class="kpi-label">Exibido</span>
+                  <span class="kpi-value-row">
+                    <span class="kpi-value" id="kpi-total">R$ 0,00</span>
+                    <span class="kpi-sub" id="kpi-total-count">0</span>
+                  </span>
+                </div>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-dot dot-amber" aria-hidden="true"></span>
+                <div class="kpi-text">
+                  <span class="kpi-label">Falta comprar</span>
+                  <span class="kpi-value-row">
+                    <span class="kpi-value accent-amber" id="kpi-pending">R$ 0,00</span>
+                    <span class="kpi-sub" id="kpi-pending-count">0</span>
+                  </span>
+                </div>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-dot dot-green" aria-hidden="true"></span>
+                <div class="kpi-text">
+                  <span class="kpi-label">Comprado</span>
+                  <span class="kpi-value-row">
+                    <span class="kpi-value accent-green" id="kpi-bought">R$ 0,00</span>
+                    <span class="kpi-sub" id="kpi-bought-count">0</span>
+                  </span>
+                </div>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-dot dot-red" aria-hidden="true"></span>
+                <div class="kpi-text">
+                  <span class="kpi-label">Essenciais</span>
+                  <span class="kpi-value-row">
+                    <span class="kpi-value accent-red" id="kpi-essential">R$ 0,00</span>
+                    <span class="kpi-sub" id="kpi-essential-count">0</span>
+                  </span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="filters-bar" aria-label="Busca, captura rápida, filtros e visualização">
+            <div class="search-wrap">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="M21 21l-4.35-4.35"></path>
+              </svg>
+              <input
+                type="text"
+                id="filter-search"
+                class="filter-input"
+                placeholder="Buscar item, nota ou categoria..."
+                autocomplete="off"
+              />
+            </div>
+
+            <form class="quick-add-bar" id="quick-add-form">
+              <span class="quick-add-plus" aria-hidden="true">+</span>
+              <input
+                type="text"
+                id="quick-add-input"
+                class="quick-add-input"
+                placeholder="Captura rápida (Enter para salvar)..."
+                autocomplete="off"
+              />
+              <button
+                type="button"
+                class="tag-btn tag-green quick-horizon-btn"
+                id="quick-add-horizon-btn"
+                title="Escolher horizonte da captura rápida"
+              >
+                Agora ▾
+              </button>
+            </form>
+
+            <button type="button" class="filter-dropdown-btn" id="filter-priority-btn" aria-haspopup="menu" aria-expanded="false">
+              <span>Prioridade:</span>
+              <span class="filter-dropdown-val" id="filter-priority-val">Todas</span>
+              <svg class="filter-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+
+            <button type="button" class="filter-dropdown-btn" id="filter-horizon-btn" aria-haspopup="menu" aria-expanded="false">
+              <span>Horizonte:</span>
+              <span class="filter-dropdown-val" id="filter-horizon-val">Todos</span>
+              <svg class="filter-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+
+            <button type="button" class="filter-dropdown-btn" id="filter-category-btn" aria-haspopup="menu" aria-expanded="false">
+              <span>Categoria:</span>
+              <span class="filter-dropdown-val" id="filter-category-val">Todas</span>
+              <svg class="filter-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+
+            <button type="button" class="filter-dropdown-btn" id="filter-status-btn" aria-haspopup="menu" aria-expanded="false">
+              <span>Status:</span>
+              <span class="filter-dropdown-val" id="filter-status-val">Todos</span>
+              <svg class="filter-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+
+            <button type="button" class="c-btn c-btn-ghost filter-clear" id="btn-clear-filters">Limpar filtros</button>
+
+            <div class="view-mode-switcher" id="view-mode-switcher" role="radiogroup" aria-label="Modo de visualização">
+              <button type="button" class="view-mode-btn active" data-view="table" role="radio" aria-checked="true" title="Visualização em Tabela">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="18" height="18" x="3" y="3" rx="2"></rect>
+                  <line x1="3" x2="21" y1="9" y2="9"></line>
+                  <line x1="3" x2="21" y1="15" y2="15"></line>
+                  <line x1="9" x2="9" y1="9" y2="21"></line>
+                </svg>
+                <span>Tabela</span>
+              </button>
+              <button type="button" class="view-mode-btn" data-view="board" role="radio" aria-checked="false" title="Quadro Kanban por horizonte">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect width="5" height="16" x="3" y="4" rx="1.2"></rect>
+                  <rect width="5" height="11" x="10" y="4" rx="1.2"></rect>
+                  <rect width="4" height="14" x="17" y="4" rx="1.2"></rect>
+                </svg>
+                <span>Quadro</span>
+              </button>
+            </div>
+          </section>
+
+          <section class="table-card" id="compras-table-card">
+            <div class="table-scroll">
+              <table class="compras-table">
+                <colgroup id="table-colgroup"></colgroup>
+                <thead id="table-head"></thead>
+                <tbody id="table-body"></tbody>
+                <tfoot id="table-foot"></tfoot>
+              </table>
+            </div>
+            <button type="button" class="add-row-btn" id="btn-add-row">
+              <span>+</span>
+              <span>Novo item</span>
+            </button>
+          </section>
+
+          <section class="compras-alt-view" id="compras-alt-view" hidden></section>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Modal Adicionar Atalho -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <form class="modal" id="shortcut-form">
+      <h2>Novo atalho</h2>
+      <div class="field">
+        <label for="sc-name">Nome</label>
+        <input id="sc-name" type="text" placeholder="Ex: JustWatch" required autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="sc-url">URL</label>
+        <input id="sc-url" type="text" placeholder="Ex: justwatch.com" required autocomplete="off" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="modal-cancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Adicionar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal Clima Completo estilo Google -->
+  <div class="modal-backdrop" id="weather-backdrop">
+    <div class="modal weather-modal">
+      <div class="weather-top">
+        <div class="city-switcher" id="city-switcher">
+          <button type="button" class="city-btn" data-city="cg">Campo Grande, MS</button>
+          <button type="button" class="city-btn" data-city="sid">Sidrolândia, MS</button>
+        </div>
+        <button type="button" class="weather-close" id="weather-close" title="Fechar">×</button>
+      </div>
+
+      <div class="weather-hero">
+        <div class="weather-hero-left">
+          <span class="weather-big-icon" id="w-icon">☁️</span>
+          <div class="weather-temp-wrap">
+            <span class="weather-big-temp" id="w-temp">--</span>
+            <span class="weather-unit">°C</span>
+          </div>
+          <div class="weather-stats">
+            <span id="w-rain">Chuva: --%</span>
+            <span id="w-humidity">Umidade: --%</span>
+            <span id="w-wind">Vento: -- km/h</span>
+          </div>
+        </div>
+        <div class="weather-hero-right">
+          <div class="w-title">Clima</div>
+          <div class="w-sub" id="w-updated">--</div>
+          <div class="w-sub" id="w-cond">--</div>
+        </div>
+      </div>
+
+      <div class="weather-tabs" id="weather-tabs">
+        <button type="button" class="weather-tab active" data-metric="temp">Temperatura</button>
+        <button type="button" class="weather-tab" data-metric="feels">Sensação</button>
+        <button type="button" class="weather-tab" data-metric="rain">Chuva</button>
+        <button type="button" class="weather-tab" data-metric="humidity">Umidade</button>
+        <button type="button" class="weather-tab" data-metric="wind">Vento</button>
+      </div>
+
+      <div class="weather-chart-wrap" id="weather-chart-wrap"></div>
+      <div class="weather-days" id="weather-days"></div>
+      <div class="weather-details-grid" id="weather-details-grid"></div>
+    </div>
+  </div>
+
+  <!-- Popover compartilhado (tags inline, ações do check, dropdowns de filtro) -->
+  <div class="inline-popover" id="inline-popover" role="menu"></div>
+
+  <!-- Modal Criar / Editar Item (Compras) -->
+  <div class="modal-backdrop" id="item-backdrop">
+    <form class="modal c-modal" id="item-form">
+      <div class="c-modal-header">
+        <h2 id="item-modal-title">Novo item</h2>
+        <button type="button" class="c-modal-close" id="item-modal-close" title="Fechar">×</button>
+      </div>
+
+      <div class="c-form-grid">
+        <div class="field c-field-full">
+          <label for="f-item">Item *</label>
+          <input id="f-item" type="text" placeholder="Ex: Monitor 27&quot;" required autocomplete="off" />
+        </div>
+
+        <div class="field c-field-full">
+          <label>Prioridade</label>
+          <div class="pill-group" id="f-priority-pills"></div>
+        </div>
+
+        <div class="field c-field-full">
+          <label>Horizonte</label>
+          <div class="pill-group" id="f-horizon-pills"></div>
+        </div>
+
+        <div class="field c-field-full">
+          <label>Status</label>
+          <div class="pill-group" id="f-status-pills"></div>
+        </div>
+
+        <div class="field c-field-full">
+          <div class="c-field-label-row">
+            <span>Categoria</span>
+            <button type="button" class="field-action" id="btn-open-cat-modal">Gerenciar categorias</button>
+          </div>
+          <div class="pill-group" id="f-category-pills"></div>
+        </div>
+
+        <div class="field">
+          <label for="f-value">Valor Estimado (R$)</label>
+          <input id="f-value" type="text" placeholder="Ex: 450,00" autocomplete="off" />
+        </div>
+
+        <div class="field">
+          <label for="f-date">Data Alvo</label>
+          <input id="f-date" type="date" />
+        </div>
+
+        <div class="field c-field-full">
+          <label for="f-link">Link / Onde Comprar</label>
+          <input id="f-link" type="text" placeholder="Ex: Olhar ML e Shopee ou https://..." autocomplete="off" />
+        </div>
+
+        <div class="field c-field-full">
+          <label for="f-notes">Notas</label>
+          <textarea id="f-notes" placeholder="Detalhes, modelos para comparar, observações..."></textarea>
+        </div>
+      </div>
+
+      <div class="c-modal-footer">
+        <button type="button" class="c-btn c-btn-danger" id="btn-delete-item" hidden>Excluir</button>
+        <div class="c-modal-footer-right">
+          <button type="button" class="c-btn c-btn-ghost" id="btn-cancel-item">Cancelar</button>
+          <button type="submit" class="c-btn c-btn-primary">Salvar</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal Modo de Edição Completo (Colunas, Categorias, Preferências) -->
+  <div class="modal-backdrop" id="edit-mode-backdrop">
+    <div class="modal c-modal c-modal-edit">
+      <div class="c-modal-header">
+        <h2>Editar tabela</h2>
+        <button type="button" class="c-modal-close" id="edit-mode-close" title="Fechar">×</button>
+      </div>
+
+      <div class="edit-mode-tabs" id="edit-mode-tabs" role="tablist">
+        <button type="button" class="edit-mode-tab active" data-panel="columns" role="tab">Colunas</button>
+        <button type="button" class="edit-mode-tab" data-panel="categories" role="tab">Categorias</button>
+        <button type="button" class="edit-mode-tab" data-panel="prefs" role="tab">Preferências</button>
+      </div>
+
+      <!-- Painel Colunas -->
+      <div class="edit-panel" id="edit-panel-columns">
+        <div class="edit-section-label">Títulos das colunas</div>
+        <div class="edit-list" id="edit-cols-list"></div>
+
+        <div class="edit-add-box">
+          <div class="edit-section-label">Nova coluna</div>
+          <div class="edit-add-row">
+            <input type="text" id="new-col-name" placeholder="Ex: Loja, Parcelas, Garantia..." autocomplete="off" />
+            <button type="button" class="c-btn c-btn-primary" id="btn-add-col">Adicionar</button>
+          </div>
+          <div class="pill-group" id="new-col-type-pills">
+            <button type="button" class="pill-option tag-gray active" data-type="text">Texto</button>
+            <button type="button" class="pill-option tag-blue" data-type="number">Número</button>
+            <button type="button" class="pill-option tag-green" data-type="currency">Moeda (R$)</button>
+            <button type="button" class="pill-option tag-purple" data-type="date">Data</button>
+            <button type="button" class="pill-option tag-orange" data-type="link">Link</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Painel Categorias -->
+      <div class="edit-panel" id="edit-panel-categories" hidden>
+        <div class="edit-section-label">Editar nome e cor</div>
+        <div class="edit-list" id="edit-cats-list"></div>
+
+        <div class="edit-add-box">
+          <div class="edit-section-label">Nova categoria</div>
+          <div class="edit-add-row">
+            <input type="text" id="em-new-cat-name" placeholder="Ex: Lazer &amp; Hobbies" autocomplete="off" />
+            <button type="button" class="c-btn c-btn-primary" id="btn-em-add-cat">Criar</button>
+          </div>
+          <div class="color-dots" id="em-new-cat-colors"></div>
+        </div>
+      </div>
+
+      <!-- Painel Preferências -->
+      <div class="edit-panel" id="edit-panel-prefs" hidden>
+        <div class="edit-section-label">Formato da data</div>
+        <div class="format-grid" id="date-format-grid"></div>
+
+        <div class="edit-section-label">Layout da tabela</div>
+        <div class="edit-add-row">
+          <button type="button" class="c-btn c-btn-ghost" id="btn-reset-layout">Restaurar ordem e larguras das colunas</button>
+        </div>
+      </div>
+
+      <div class="c-modal-footer">
+        <div class="c-modal-footer-right">
+          <button type="button" class="c-btn c-btn-primary" id="edit-mode-done">Concluir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Sincronização PC & Celular -->
+  <div class="modal-backdrop" id="sync-backdrop">
+    <form class="modal c-modal sync-modal" id="sync-form">
+      <div class="c-modal-header">
+        <h2>Sincronização PC &amp; Celular</h2>
+        <button type="button" class="c-modal-close" id="sync-modal-close" title="Fechar">×</button>
+      </div>
+
+      <div class="sync-status-box" id="sync-status-box">
+        <span class="sync-status-indicator" id="sync-modal-dot" aria-hidden="true"></span>
+        <div class="sync-status-texts">
+          <span class="sync-status-title" id="sync-status-label">Desconectado (apenas local)</span>
+          <span class="sync-status-sub" id="sync-status-sub">Configure uma chave secreta para sincronizar em tempo real.</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="c-field-label-row">
+          <label for="sync-key-input">Chave secreta de Sync</label>
+          <div class="sync-mini-actions">
+            <button type="button" class="field-action" id="btn-sync-toggle-vis">Mostrar</button>
+            <button type="button" class="field-action" id="btn-sync-generate">Gerar chave</button>
+            <button type="button" class="field-action" id="btn-sync-copy">Copiar</button>
+          </div>
+        </div>
+        <input
+          id="sync-key-input"
+          type="password"
+          placeholder="Ex: compras-a8f3-k9m2-x4p7"
+          autocomplete="off"
+        />
+        <p class="sync-hint">Use exatamente a mesma chave no Helium (PC) e no app do celular. A chave fica salva apenas no aparelho e é protegida com SHA-256.</p>
+      </div>
+
+      <div class="c-modal-footer">
+        <button type="button" class="c-btn c-btn-danger" id="btn-sync-disconnect" hidden>Desconectar</button>
+        <div class="c-modal-footer-right">
+          <button type="button" class="c-btn c-btn-ghost" id="btn-sync-now" hidden>Sincronizar agora</button>
+          <button type="submit" class="c-btn c-btn-primary" id="btn-sync-save">Conectar</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
