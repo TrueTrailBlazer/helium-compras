@@ -115,4 +115,6 @@ export const ICONS = {
       ],
       size
     ),
+  chevronDown: (size = 16, className = '') =>
+    createSvgIcon([['polyline', { points: '6 9 12 15 18 9' }]], size, className),
 };

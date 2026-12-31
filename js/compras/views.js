@@ -1,4 +1,4 @@
-// --- Vistas alternativas Stitch: Quadro, Comprados e Excluídos ---
+// --- Vistas alternativas Stitch: Quadro, Lista Mobile, Comprados e Excluídos ---
 import {
   formatBRL,
   formatDatePT,
@@ -12,6 +12,7 @@ import { showToast } from '../ui/toast.js';
 import { HORIZON_OPTIONS } from './constants.js';
 import {
   state,
+  getHorizonMeta,
   getStatusMeta,
   getCategoryMeta,
   setItemHorizon,
@@ -23,6 +24,7 @@ import {
 } from './store.js';
 
 let draggedItemId = null;
+const mobileCollapsedHorizons = new Set(['soon', 'goal']);
 
 function createDot(color) {
   const dot = document.createElement('span');
@@ -102,8 +104,12 @@ function appendMetadataLine(parent, item, { extraText = '', includeStatus = true
   parent.appendChild(meta);
 }
 
-// --- 1. Quadro Kanban Minimalista (3 colunas sem caixas) ---
-export function renderBoardView(container, visibleItems, { openItemModal, openRowActionPopover }) {
+// --- 1. Quadro Kanban Minimalista (desktop 3 colunas / mobile acordeões) ---
+export function renderBoardView(
+  container,
+  visibleItems,
+  { openItemModal, openRowActionPopover, isMobile = false }
+) {
   container.innerHTML = '';
   const grid = document.createElement('div');
   grid.className = 'board-grid';
@@ -111,14 +117,20 @@ export function renderBoardView(container, visibleItems, { openItemModal, openRo
   HORIZON_OPTIONS.forEach((h) => {
     const colItems = visibleItems.filter((it) => it.horizon === h.value);
     const colSum = colItems.reduce((acc, it) => acc + it.value, 0);
+    const isCollapsed = isMobile && mobileCollapsedHorizons.has(h.value);
 
     const col = document.createElement('section');
-    col.className = `board-col board-col-${h.value}`;
+    col.className = `board-col board-col-${h.value}${isCollapsed ? ' is-collapsed' : ''}`;
     col.dataset.horizon = h.value;
 
-    // Header da coluna
+    // Header da coluna (vira toggle de acordeão no mobile)
     const header = document.createElement('div');
     header.className = 'board-col-header';
+    if (isMobile) {
+      header.setAttribute('role', 'button');
+      header.setAttribute('tabindex', '0');
+      header.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+    }
 
     const headerLeft = document.createElement('div');
     headerLeft.className = 'board-col-title-wrap';
@@ -135,13 +147,46 @@ export function renderBoardView(container, visibleItems, { openItemModal, openRo
     headerLeft.appendChild(titleEl);
     headerLeft.appendChild(countEl);
 
+    const headerRight = document.createElement('div');
+    headerRight.className = 'board-col-header-right';
     const sumEl = document.createElement('span');
     sumEl.className = 'board-col-sum';
     sumEl.textContent = formatBRL(colSum);
+    headerRight.appendChild(sumEl);
+
+    const chevron = document.createElement('span');
+    chevron.className = 'board-col-chevron';
+    chevron.appendChild(ICONS.chevronDown(15));
+    headerRight.appendChild(chevron);
 
     header.appendChild(headerLeft);
-    header.appendChild(sumEl);
+    header.appendChild(headerRight);
+
+    if (isMobile) {
+      const toggleCollapse = () => {
+        if (mobileCollapsedHorizons.has(h.value)) {
+          mobileCollapsedHorizons.delete(h.value);
+          col.classList.remove('is-collapsed');
+          header.setAttribute('aria-expanded', 'true');
+        } else {
+          mobileCollapsedHorizons.add(h.value);
+          col.classList.add('is-collapsed');
+          header.setAttribute('aria-expanded', 'false');
+        }
+      };
+      header.addEventListener('click', toggleCollapse);
+      header.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggleCollapse();
+        }
+      });
+    }
+
     col.appendChild(header);
+
+    const body = document.createElement('div');
+    body.className = 'board-col-body';
 
     // Zona de linhas (drop target)
     const list = document.createElement('ul');
@@ -171,13 +216,13 @@ export function renderBoardView(container, visibleItems, { openItemModal, openRo
     if (colItems.length === 0) {
       const empty = document.createElement('li');
       empty.className = 'board-empty';
-      empty.textContent = 'Nenhum item aqui ainda';
+      empty.textContent = 'Nenhum item corresponde aos filtros ativos.';
       list.appendChild(empty);
     } else {
       colItems.forEach((item) => {
         const li = document.createElement('li');
         li.className = 'board-row';
-        li.draggable = true;
+        li.draggable = !isMobile;
         li.dataset.id = item.id;
 
         const accentClass = getPriorityAccentClass(item.priority);
@@ -188,19 +233,22 @@ export function renderBoardView(container, visibleItems, { openItemModal, openRo
           li.appendChild(bar);
         }
 
-        li.addEventListener('dragstart', (e) => {
-          draggedItemId = item.id;
-          li.classList.add('dragging');
-          if (e.dataTransfer) {
-            e.dataTransfer.effectAllowed = 'move';
-            e.dataTransfer.setData('text/plain', item.id);
-          }
-        });
-        li.addEventListener('dragend', () => {
-          draggedItemId = null;
-          li.classList.remove('dragging');
-          grid.querySelectorAll('.board-col').forEach((c) => c.classList.remove('drag-over'));
-        });
+        if (!isMobile) {
+          li.addEventListener('dragstart', (e) => {
+            draggedItemId = item.id;
+            li.classList.add('dragging');
+            if (e.dataTransfer) {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', item.id);
+            }
+          });
+          li.addEventListener('dragend', () => {
+            draggedItemId = null;
+            li.classList.remove('dragging');
+            grid.querySelectorAll('.board-col').forEach((c) => c.classList.remove('drag-over'));
+          });
+        }
+
         li.addEventListener('click', () => openItemModal(item));
 
         const top = document.createElement('div');
@@ -230,7 +278,7 @@ export function renderBoardView(container, visibleItems, { openItemModal, openRo
       });
     }
 
-    col.appendChild(list);
+    body.appendChild(list);
 
     // Captura rápida no rodapé da coluna
     const quickForm = document.createElement('form');
@@ -252,15 +300,123 @@ export function renderBoardView(container, visibleItems, { openItemModal, openRo
         input.value = '';
       }
     });
-    col.appendChild(quickForm);
+    body.appendChild(quickForm);
 
+    col.appendChild(body);
     grid.appendChild(col);
   });
 
   container.appendChild(grid);
 }
 
-// --- 2. Tela Comprados (lista plana minimalista) ---
+// --- 2. Tabela Mobile (lista plana de 2 linhas com horizonte colorido) ---
+export function renderMobileTableView(container, visibleItems, { openItemModal, openRowActionPopover }) {
+  container.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.className = 'mobile-list-view';
+
+  const list = document.createElement('ul');
+  list.className = 'flat-list';
+
+  if (visibleItems.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'board-empty';
+    empty.textContent = 'Nenhum item corresponde aos filtros atuais.';
+    list.appendChild(empty);
+  } else {
+    visibleItems.forEach((item) => {
+      const li = document.createElement('li');
+      li.className = 'flat-row mobile-item-row';
+      li.addEventListener('click', () => openItemModal(item));
+
+      const accentClass = getPriorityAccentClass(item.priority);
+      if (accentClass) {
+        const bar = document.createElement('span');
+        bar.className = `priority-bar ${accentClass}`;
+        bar.setAttribute('aria-hidden', 'true');
+        li.appendChild(bar);
+      }
+
+      const top = document.createElement('div');
+      top.className = 'row-top-line';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'row-title-wrap';
+      titleWrap.appendChild(createCheckButton(item, openRowActionPopover));
+
+      const name = document.createElement('span');
+      name.className = 'row-title';
+      name.textContent = item.item;
+      titleWrap.appendChild(name);
+
+      top.appendChild(titleWrap);
+
+      if (item.value > 0) {
+        const price = document.createElement('span');
+        price.className = 'row-price';
+        price.textContent = formatBRL(item.value);
+        top.appendChild(price);
+      }
+
+      li.appendChild(top);
+
+      // Linha 2: Horizonte colorido · Categoria / Link / Nota
+      const hMeta = getHorizonMeta(item.horizon);
+      const metaLine = document.createElement('p');
+      metaLine.className = 'mobile-item-meta';
+
+      const hSpan = document.createElement('span');
+      hSpan.className = `h-text h-${sanitizeColor(hMeta.color)}`;
+      hSpan.textContent = hMeta.label;
+      metaLine.appendChild(hSpan);
+
+      const extras = [];
+      if (item.category) extras.push(item.category);
+      if (item.link) {
+        const safeHref = extractSafeHref(item.link);
+        if (safeHref) extras.push(formatLinkLabel(safeHref));
+        else extras.push(item.link);
+      } else if (item.notes) {
+        extras.push(item.notes);
+      } else if (item.status) {
+        extras.push(item.status);
+      }
+
+      if (extras.length > 0) {
+        metaLine.appendChild(document.createTextNode(` · ${extras.join(' · ')}`));
+      }
+      li.appendChild(metaLine);
+      list.appendChild(li);
+    });
+  }
+
+  wrap.appendChild(list);
+
+  const quickForm = document.createElement('form');
+  quickForm.className = 'inline-quick-add';
+  const plus = document.createElement('span');
+  plus.className = 'inline-quick-plus';
+  plus.setAttribute('aria-hidden', 'true');
+  plus.textContent = '+';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = 'Adicionar item...';
+  input.setAttribute('aria-label', 'Adicionar item');
+  input.autocomplete = 'off';
+  quickForm.appendChild(plus);
+  quickForm.appendChild(input);
+  quickForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (quickAddItem(input.value, 'now')) {
+      input.value = '';
+    }
+  });
+  wrap.appendChild(quickForm);
+
+  container.appendChild(wrap);
+}
+
+// --- 3. Tela Comprados (lista plana minimalista) ---
 export function renderBoughtView(container, visibleItems, { openItemModal, openRowActionPopover }) {
   container.innerHTML = '';
   const wrap = document.createElement('div');
@@ -300,7 +456,7 @@ export function renderBoughtView(container, visibleItems, { openItemModal, openR
   } else {
     visibleItems.forEach((item) => {
       const li = document.createElement('li');
-      li.className = 'flat-row';
+      li.className = 'flat-row bought-row';
       li.addEventListener('click', () => openItemModal(item));
 
       const top = document.createElement('div');
@@ -319,7 +475,7 @@ export function renderBoughtView(container, visibleItems, { openItemModal, openR
 
       const undoBtn = document.createElement('button');
       undoBtn.type = 'button';
-      undoBtn.className = 'row-inline-action row-hover-action';
+      undoBtn.className = 'row-inline-action row-hover-action bought-undo-btn';
       undoBtn.textContent = 'Desfazer';
       undoBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -349,7 +505,7 @@ export function renderBoughtView(container, visibleItems, { openItemModal, openR
   container.appendChild(wrap);
 }
 
-// --- 3. Tela Excluídos (lista plana com restaurar / excluir) ---
+// --- 4. Tela Excluídos (lista plana com restaurar / excluir) ---
 export function renderTrashView(container, visibleItems) {
   container.innerHTML = '';
   const wrap = document.createElement('div');
@@ -414,32 +570,37 @@ export function renderTrashView(container, visibleItems) {
       const right = document.createElement('div');
       right.className = 'row-right-actions';
 
-      const restoreBtn = document.createElement('button');
-      restoreBtn.type = 'button';
-      restoreBtn.className = 'row-inline-action is-success-hover';
-      restoreBtn.textContent = 'Restaurar';
-      restoreBtn.addEventListener('click', () => restoreFromTrash(item));
-
-      const deleteBtn = document.createElement('button');
-      deleteBtn.type = 'button';
-      deleteBtn.className = 'row-inline-action is-danger-hover';
-      deleteBtn.textContent = 'Excluir';
-      deleteBtn.addEventListener('click', () => deletePermanently(item));
-
       const price = document.createElement('span');
       price.className = 'row-price is-muted';
       price.textContent = formatBRL(item.value);
 
-      right.appendChild(restoreBtn);
-      right.appendChild(deleteBtn);
       right.appendChild(price);
-
       top.appendChild(titleWrap);
       top.appendChild(right);
       li.appendChild(top);
 
       const delText = item.deletedAt ? `Excluído em ${formatDeletedAt(item.deletedAt)}` : 'Excluído';
       appendMetadataLine(li, item, { extraText: delText, includeStatus: false });
+
+      const actions = document.createElement('div');
+      actions.className = 'trash-row-actions';
+
+      const restoreBtn = document.createElement('button');
+      restoreBtn.type = 'button';
+      restoreBtn.className = 'row-inline-action trash-restore-btn is-success-hover';
+      restoreBtn.textContent = 'Restaurar';
+      restoreBtn.addEventListener('click', () => restoreFromTrash(item));
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'row-inline-action trash-delete-btn is-danger-hover';
+      deleteBtn.textContent = 'Excluir';
+      deleteBtn.addEventListener('click', () => deletePermanently(item));
+
+      actions.appendChild(restoreBtn);
+      actions.appendChild(deleteBtn);
+      li.appendChild(actions);
+
       list.appendChild(li);
     });
   }

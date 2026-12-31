@@ -16,9 +16,16 @@ import {
   importBackupFile,
 } from './store.js';
 import { renderTable } from './table.js';
-import { renderBoardView, renderBoughtView, renderTrashView } from './views.js';
+import {
+  renderBoardView,
+  renderMobileTableView,
+  renderBoughtView,
+  renderTrashView,
+} from './views.js';
 import { initComprasModals } from './modals.js';
 import { initSyncModal } from './syncModal.js';
+
+const isMobileViewport = () => typeof window !== 'undefined' && window.innerWidth <= 720;
 
 export function initCompras() {
   const tabButtons = document.querySelectorAll('#compras-tabs .compras-tab');
@@ -26,6 +33,7 @@ export function initCompras() {
   const tabCountBought = document.getElementById('tab-count-bought');
   const tabCountTrash = document.getElementById('tab-count-trash');
 
+  const controlRow = document.querySelector('.compras-control-row');
   const viewModeSwitcher = document.getElementById('view-mode-switcher');
   const viewModeButtons = document.querySelectorAll('#view-mode-switcher .view-mode-btn');
 
@@ -42,6 +50,11 @@ export function initCompras() {
   const btnFilters = document.getElementById('btn-filters');
   const filterActiveBadge = document.getElementById('filter-active-badge');
 
+  const btnMobileSearch = document.getElementById('btn-mobile-search');
+  const btnMobileFilters = document.getElementById('btn-mobile-filters');
+  const mobileFilterDot = document.getElementById('mobile-filter-dot');
+  const mobileFilterDrawer = document.getElementById('mobile-filter-drawer');
+
   const btnSync = document.getElementById('btn-sync');
   const btnNewItem = document.getElementById('btn-new-item');
   const btnMoreMenu = document.getElementById('btn-more-menu');
@@ -49,8 +62,10 @@ export function initCompras() {
 
   const modals = initComprasModals();
   const { openSyncModal } = initSyncModal();
+  let lastMobileState = isMobileViewport();
 
   function renderUI() {
+    const mobile = isMobileViewport();
     const visible = getFilteredItems();
     const stats = getStats(visible);
 
@@ -70,6 +85,8 @@ export function initCompras() {
     const isBought = state.activeTab === 'bought';
     const isTrash = state.activeTab === 'trash';
 
+    document.body.classList.toggle('compras-tab-bought', isBought);
+
     if (viewModeSwitcher) viewModeSwitcher.hidden = !isPending;
     viewModeButtons.forEach((btn) => {
       const isActive = btn.dataset.view === state.viewMode;
@@ -77,7 +94,7 @@ export function initCompras() {
       btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
     });
 
-    // Badge de filtros ativos
+    // Badge / dot de filtros ativos
     const activeFilters = getActiveFilterCount();
     if (filterActiveBadge) {
       filterActiveBadge.textContent = String(activeFilters);
@@ -86,13 +103,19 @@ export function initCompras() {
     if (btnFilters) {
       btnFilters.classList.toggle('has-value', activeFilters > 0);
     }
+    if (mobileFilterDot) {
+      mobileFilterDot.hidden = activeFilters === 0;
+    }
+    if (mobileFilterDrawer && !mobileFilterDrawer.hidden) {
+      modals.renderMobileFilterDrawer(mobileFilterDrawer);
+    }
 
     // Resumo financeiro inline
     if (kpiPending) kpiPending.textContent = formatBRL(stats.pendingSum);
     if (kpiEssential) kpiEssential.textContent = formatBRL(stats.essentialSum);
     if (kpiBought) kpiBought.textContent = formatBRL(stats.boughtSum);
 
-    // Roteamento das 4 telas (Tabela, Quadro, Comprados, Excluídos)
+    // Roteamento das telas (Desktop + Mobile)
     if (isBought) {
       tableCard.hidden = true;
       altView.hidden = false;
@@ -108,6 +131,14 @@ export function initCompras() {
       tableCard.hidden = true;
       altView.hidden = false;
       renderBoardView(altView, visible, {
+        openItemModal: modals.openItemModal,
+        openRowActionPopover: modals.openRowActionPopover,
+        isMobile: mobile,
+      });
+    } else if (isPending && state.viewMode === 'table' && mobile) {
+      tableCard.hidden = true;
+      altView.hidden = false;
+      renderMobileTableView(altView, visible, {
         openItemModal: modals.openItemModal,
         openRowActionPopover: modals.openRowActionPopover,
       });
@@ -149,6 +180,29 @@ export function initCompras() {
   if (btnSync) btnSync.addEventListener('click', openSyncModal);
   if (btnNewItem) btnNewItem.addEventListener('click', () => modals.openItemModal(null));
 
+  if (btnMobileSearch && controlRow) {
+    btnMobileSearch.addEventListener('click', () => {
+      const opening = !controlRow.classList.contains('is-search-open');
+      controlRow.classList.toggle('is-search-open', opening);
+      btnMobileSearch.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      if (opening && filterSearch) {
+        setTimeout(() => filterSearch.focus(), 20);
+      }
+    });
+  }
+
+  if (btnMobileFilters && mobileFilterDrawer) {
+    btnMobileFilters.addEventListener('click', () => {
+      const opening = mobileFilterDrawer.hidden;
+      mobileFilterDrawer.hidden = !opening;
+      btnMobileFilters.classList.toggle('is-active', opening);
+      btnMobileFilters.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      if (opening) {
+        modals.renderMobileFilterDrawer(mobileFilterDrawer);
+      }
+    });
+  }
+
   if (btnMoreMenu) {
     btnMoreMenu.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -180,6 +234,25 @@ export function initCompras() {
       modals.openUnifiedFilterPopover(btnFilters);
     });
   }
+
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const nowMobile = isMobileViewport();
+      if (nowMobile !== lastMobileState) {
+        lastMobileState = nowMobile;
+        if (!nowMobile && mobileFilterDrawer) {
+          mobileFilterDrawer.hidden = true;
+          if (btnMobileFilters) {
+            btnMobileFilters.classList.remove('is-active');
+            btnMobileFilters.setAttribute('aria-expanded', 'false');
+          }
+        }
+        renderUI();
+      }
+    }, 120);
+  });
 
   document.addEventListener('keydown', (e) => {
     const tag = (document.activeElement && document.activeElement.tagName) || '';

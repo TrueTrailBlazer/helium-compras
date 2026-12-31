@@ -176,6 +176,118 @@ export function initComprasModals() {
     });
   }
 
+  function renderFilterPanel(container, { onAfterChange } = {}) {
+    if (!container) return;
+    const buildContents = () => {
+      container.innerHTML = '';
+
+      const header = document.createElement('div');
+      header.className = 'fp-header';
+      const title = document.createElement('span');
+      title.className = 'fp-title';
+      title.textContent =
+        state.activeTab === 'pending' && state.viewMode === 'board'
+          ? 'Filtrar quadro'
+          : 'Filtrar lista';
+      const clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'fp-clear';
+      clearBtn.textContent = 'Limpar';
+      clearBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const searchEl = document.getElementById('filter-search');
+        if (searchEl) searchEl.value = '';
+        clearFilters();
+        buildContents();
+        if (onAfterChange) onAfterChange();
+      });
+      header.appendChild(title);
+      header.appendChild(clearBtn);
+      container.appendChild(header);
+
+      const renderSection = (sectionTitle, field, options) => {
+        if (!options.length) return;
+        const sec = document.createElement('div');
+        sec.className = 'fp-section';
+        const lbl = document.createElement('div');
+        lbl.className = 'fp-section-title';
+        lbl.textContent = sectionTitle;
+        sec.appendChild(lbl);
+
+        options.forEach((opt) => {
+          const checked = isFilterValueSelected(field, opt.value);
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = `fp-option${checked ? ' is-checked' : ''}`;
+          row.setAttribute('role', 'menuitemcheckbox');
+          row.setAttribute('aria-checked', checked ? 'true' : 'false');
+
+          const left = document.createElement('span');
+          left.className = 'fp-option-left';
+          if (opt.color) {
+            const dot = document.createElement('span');
+            dot.className = `dot dot-${sanitizeColor(opt.color)}`;
+            dot.setAttribute('aria-hidden', 'true');
+            left.appendChild(dot);
+          }
+          const text = document.createElement('span');
+          text.className = 'fp-option-label';
+          text.textContent = opt.label;
+          left.appendChild(text);
+
+          const box = document.createElement('span');
+          box.className = `fp-checkbox${checked ? ' is-checked' : ''}`;
+          box.setAttribute('aria-hidden', 'true');
+          if (checked) box.appendChild(ICONS.check(11));
+
+          row.appendChild(left);
+          row.appendChild(box);
+          row.addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleFilterValue(field, opt.value);
+            buildContents();
+            if (onAfterChange) onAfterChange();
+          });
+          sec.appendChild(row);
+        });
+        container.appendChild(sec);
+      };
+
+      renderSection(
+        'Prioridade',
+        'priority',
+        PRIORITY_OPTIONS.map((p) => ({ value: p.value, label: p.value, color: p.color }))
+      );
+      renderSection(
+        'Horizonte',
+        'horizon',
+        HORIZON_OPTIONS.map((h) => ({ value: h.value, label: h.label, color: h.color }))
+      );
+      renderSection(
+        'Categoria',
+        'category',
+        state.categories.map((c) => ({ value: c.name, label: c.name, color: c.color }))
+      );
+      if (state.activeTab !== 'bought') {
+        const statusOpts =
+          state.activeTab === 'pending'
+            ? STATUS_OPTIONS.filter((s) => s.value !== 'Comprado')
+            : STATUS_OPTIONS;
+        renderSection(
+          'Status',
+          'status',
+          statusOpts.map((s) => ({ value: s.value, label: s.value, color: s.color }))
+        );
+      }
+    };
+
+    buildContents();
+  }
+
+  function renderMobileFilterDrawer(container) {
+    renderFilterPanel(container);
+  }
+
   function openUnifiedFilterPopover(anchorEl) {
     openPopover(
       anchorEl,
@@ -183,109 +295,7 @@ export function initComprasModals() {
         const pop = getPopoverEl();
         if (!pop) return;
         pop.classList.add('is-filter-popover');
-
-        const buildContents = () => {
-          pop.innerHTML = '';
-
-          const header = document.createElement('div');
-          header.className = 'fp-header';
-          const title = document.createElement('span');
-          title.className = 'fp-title';
-          title.textContent =
-            state.activeTab === 'pending' && state.viewMode === 'board'
-              ? 'Filtrar quadro'
-              : 'Filtrar lista';
-          const clearBtn = document.createElement('button');
-          clearBtn.type = 'button';
-          clearBtn.className = 'fp-clear';
-          clearBtn.textContent = 'Limpar';
-          clearBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            const searchEl = document.getElementById('filter-search');
-            if (searchEl) searchEl.value = '';
-            clearFilters();
-            buildContents();
-          });
-          header.appendChild(title);
-          header.appendChild(clearBtn);
-          pop.appendChild(header);
-
-          const renderSection = (sectionTitle, field, options) => {
-            if (!options.length) return;
-            const sec = document.createElement('div');
-            sec.className = 'fp-section';
-            const lbl = document.createElement('div');
-            lbl.className = 'fp-section-title';
-            lbl.textContent = sectionTitle;
-            sec.appendChild(lbl);
-
-            options.forEach((opt) => {
-              const checked = isFilterValueSelected(field, opt.value);
-              const row = document.createElement('button');
-              row.type = 'button';
-              row.className = `fp-option${checked ? ' is-checked' : ''}`;
-              row.setAttribute('role', 'menuitemcheckbox');
-              row.setAttribute('aria-checked', checked ? 'true' : 'false');
-
-              const left = document.createElement('span');
-              left.className = 'fp-option-left';
-              if (opt.color) {
-                const dot = document.createElement('span');
-                dot.className = `dot dot-${sanitizeColor(opt.color)}`;
-                dot.setAttribute('aria-hidden', 'true');
-                left.appendChild(dot);
-              }
-              const text = document.createElement('span');
-              text.className = 'fp-option-label';
-              text.textContent = opt.label;
-              left.appendChild(text);
-
-              const box = document.createElement('span');
-              box.className = `fp-checkbox${checked ? ' is-checked' : ''}`;
-              box.setAttribute('aria-hidden', 'true');
-              if (checked) box.appendChild(ICONS.check(11));
-
-              row.appendChild(left);
-              row.appendChild(box);
-              row.addEventListener('click', (e) => {
-                e.stopPropagation();
-                toggleFilterValue(field, opt.value);
-                buildContents();
-              });
-              sec.appendChild(row);
-            });
-            pop.appendChild(sec);
-          };
-
-          renderSection(
-            'Prioridade',
-            'priority',
-            PRIORITY_OPTIONS.map((p) => ({ value: p.value, label: p.value, color: p.color }))
-          );
-          renderSection(
-            'Horizonte',
-            'horizon',
-            HORIZON_OPTIONS.map((h) => ({ value: h.value, label: h.label, color: h.color }))
-          );
-          renderSection(
-            'Categoria',
-            'category',
-            state.categories.map((c) => ({ value: c.name, label: c.name, color: c.color }))
-          );
-          if (state.activeTab !== 'bought') {
-            const statusOpts =
-              state.activeTab === 'pending'
-                ? STATUS_OPTIONS.filter((s) => s.value !== 'Comprado')
-                : STATUS_OPTIONS;
-            renderSection(
-              'Status',
-              'status',
-              statusOpts.map((s) => ({ value: s.value, label: s.value, color: s.color }))
-            );
-          }
-        };
-
-        buildContents();
+        renderFilterPanel(pop);
       },
       { markExpanded: true }
     );
@@ -880,6 +890,7 @@ export function initComprasModals() {
     openEditModeModal,
     openRowActionPopover,
     openUnifiedFilterPopover,
+    renderMobileFilterDrawer,
     openOverflowMenuPopover,
     openFilterPopover,
     openTagPopover,
