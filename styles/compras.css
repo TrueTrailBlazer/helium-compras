@@ -7,8 +7,14 @@
 }
 
 body.view-compras .top-controls {
-  top: 24px;
-  right: 20px;
+  top: 23px;
+  right: clamp(23px, calc(1.4vw + 7px), 31px);
+}
+
+body.view-compras .theme-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
 }
 
 .compras-page {
@@ -16,7 +22,7 @@ body.view-compras .top-controls {
   width: 100%;
   max-width: 100%;
   min-height: 100vh;
-  padding: 24px clamp(20px, 2.4vw, 36px) 56px clamp(40px, 3vw, 52px);
+  padding: 24px clamp(16px, 1.4vw, 24px) 56px clamp(40px, 3vw, 52px);
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -24,7 +30,7 @@ body.view-compras .top-controls {
 
 body.compras-only .compras-page {
   padding-left: clamp(16px, 2.4vw, 32px);
-  padding-right: clamp(16px, 2.4vw, 32px);
+  padding-right: clamp(16px, 1.4vw, 24px);
 }
 
 .compras-ambient-glow {
@@ -74,12 +80,12 @@ body.compras-only .compras-page {
   gap: 20px;
   flex-wrap: wrap;
   padding-bottom: 12px;
-  padding-right: 46px; /* espaço para o ícone de tema no desktop */
+  padding-right: 40px; /* alinha ao lado do ícone de tema (32px + 8px gap) */
   border-bottom: 1px solid var(--c-hairline);
 }
 
 body.compras-only .compras-header-row {
-  padding-right: 44px;
+  padding-right: 38px;
 }
 
 .compras-header-left {
