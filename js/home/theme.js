@@ -10,15 +10,26 @@ import {
 } from '../core/storage.js';
 import { registerOverlay } from '../core/overlays.js';
 
+const VALID_LAYOUTS = new Set(['centered', 'asymmetric', 'top-dock', 'bottom-grid']);
+
 export function initTheme() {
   const themeToggle = document.getElementById('theme-toggle');
   const themePopover = document.getElementById('theme-popover');
   const themeChips = document.querySelectorAll('.theme-chip');
+  const layoutChips = document.querySelectorAll('.layout-chip');
   const wallpaperPick = document.getElementById('wallpaper-pick');
   const wallpaperRemove = document.getElementById('wallpaper-remove');
   const wallpaperFile = document.getElementById('wallpaper-file');
   const wallpaperName = document.getElementById('wallpaper-name');
   let activeWallpaperObjectUrl = null;
+
+  function applyLayout(layout) {
+    const safe = VALID_LAYOUTS.has(layout) ? layout : 'centered';
+    document.body.dataset.homeLayout = safe;
+    layoutChips.forEach((chip) => {
+      chip.classList.toggle('active', chip.dataset.layout === safe);
+    });
+  }
 
   function applyTheme(theme) {
     if (theme && theme !== 'default') {
@@ -26,7 +37,16 @@ export function initTheme() {
     } else {
       delete document.body.dataset.theme;
     }
-    themeChips.forEach((chip) => {
+    layoutChips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const nextLayout = chip.dataset.layout;
+      if (!VALID_LAYOUTS.has(nextLayout)) return;
+      writeStorage(STORAGE_KEYS.homeLayout, nextLayout);
+      applyLayout(nextLayout);
+    });
+  });
+
+  themeChips.forEach((chip) => {
       chip.classList.toggle('active', chip.dataset.theme === (theme || 'default'));
     });
   }
@@ -68,6 +88,7 @@ export function initTheme() {
     applyWallpaperUrl(legacyUrl, legacyUrl ? 'Imagem externa' : '');
   }
 
+  applyLayout(readStorage(STORAGE_KEYS.homeLayout, 'centered'));
   applyTheme(readStorage(STORAGE_KEYS.theme, 'default'));
   initWallpaper();
 
@@ -84,6 +105,15 @@ export function initTheme() {
     if (!themePopover.contains(e.target) && !themeToggle.contains(e.target)) {
       themePopover.classList.remove('open');
     }
+  });
+
+  layoutChips.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const nextLayout = chip.dataset.layout;
+      if (!VALID_LAYOUTS.has(nextLayout)) return;
+      writeStorage(STORAGE_KEYS.homeLayout, nextLayout);
+      applyLayout(nextLayout);
+    });
   });
 
   themeChips.forEach((chip) => {

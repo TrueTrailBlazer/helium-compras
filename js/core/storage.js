@@ -1,6 +1,7 @@
 // --- Chaves centralizadas de armazenamento ---
 export const STORAGE_KEYS = {
   theme: 'helium_newtab_theme',
+  homeLayout: 'helium_newtab_layout_v1',
   wallpaperUrlLegacy: 'helium_newtab_wallpaper',
   wallpaperName: 'helium_newtab_wallpaper_name',
   letterboxdDirect: 'lb_direct',

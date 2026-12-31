@@ -43,6 +43,8 @@ if (comprasOnly) {
   const comprasRail = document.getElementById('compras-rail');
   const homeRail = document.getElementById('home-rail');
   const comprasRailBadge = document.getElementById('compras-rail-badge');
+  const comprasDockBtn = document.getElementById('compras-dock-btn');
+  const comprasDockBadge = document.getElementById('compras-dock-badge');
 
   function setActiveView(viewName, updateHash = true) {
     const isCompras = viewName === 'compras';
@@ -60,16 +62,16 @@ if (comprasOnly) {
   }
 
   function updateRailBadge(count, pendingSum, nowCount = 0) {
-    if (!comprasRailBadge) return;
-    comprasRailBadge.textContent = count > 0 ? String(count) : '';
-    if (comprasRail) {
-      if (typeof pendingSum === 'number') {
-        const nowPart = nowCount > 0 ? ` · ${nowCount} em Agora` : '';
-        comprasRail.title = `Compras & Planejamento · ${count} pendente(s)${nowPart} (${formatBRL(pendingSum)})`;
-      } else {
-        comprasRail.title = 'Abrir Compras & Planejamento';
-      }
-    }
+    const badgeText = count > 0 ? String(count) : '';
+    const tooltip =
+      typeof pendingSum === 'number'
+        ? `Compras & Planejamento · ${count} pendente(s)${nowCount > 0 ? ` · ${nowCount} em Agora` : ''} (${formatBRL(pendingSum)})`
+        : 'Abrir Compras & Planejamento';
+
+    if (comprasRailBadge) comprasRailBadge.textContent = badgeText;
+    if (comprasRail) comprasRail.title = tooltip;
+    if (comprasDockBadge) comprasDockBadge.textContent = badgeText;
+    if (comprasDockBtn) comprasDockBtn.title = tooltip;
   }
 
   window.addEventListener('compras:updated', (e) => {
@@ -78,6 +80,7 @@ if (comprasOnly) {
   });
 
   if (comprasRail) comprasRail.addEventListener('click', () => setActiveView('compras'));
+  if (comprasDockBtn) comprasDockBtn.addEventListener('click', () => setActiveView('compras'));
   if (homeRail) homeRail.addEventListener('click', () => setActiveView('home'));
 
   window.addEventListener('hashchange', () => {

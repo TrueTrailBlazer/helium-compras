@@ -53,7 +53,8 @@ body.view-compras .views-track {
 
 /* Modo exclusivo Compras (PWA mobile / web) */
 body.compras-only #view-home,
-body.compras-only .side-rail {
+body.compras-only .side-rail,
+body[data-home-layout="top-dock"] .side-rail-right {
   display: none !important;
 }
 
@@ -111,16 +112,21 @@ body.compras-only .views-track {
 }
 
 .side-rail-right {
-  top: 64px;
+  top: 0;
   right: 0;
-  bottom: 16px;
-  width: 44px;
-  border-right: none;
-  border-radius: 16px 0 0 16px;
+  bottom: 0;
+  width: 56px;
+  border: none;
+  border-left: 1px solid var(--c-hairline);
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
 }
 
 .side-rail-right:hover {
-  width: 54px;
+  width: 56px;
+  background: var(--c-hover);
+  border-left-color: var(--c-hairline);
 }
 
 body.view-compras .side-rail-right {
@@ -130,19 +136,23 @@ body.view-compras .side-rail-right {
 }
 
 .side-rail-left {
-  top: 16px;
+  top: 0;
   left: 0;
-  bottom: 16px;
-  width: 28px;
-  border-left: none;
-  border-radius: 0 14px 14px 0;
+  bottom: 0;
+  width: 26px;
+  border: none;
+  border-right: 1px solid var(--c-hairline);
+  border-radius: 0;
+  background: transparent;
+  backdrop-filter: none;
   opacity: 0;
   pointer-events: none;
   transform: translateX(-100%);
 }
 
 .side-rail-left:hover {
-  width: 36px;
+  width: 32px;
+  background: var(--c-hover);
 }
 
 body.view-compras .side-rail-left {
@@ -155,34 +165,39 @@ body.view-compras .side-rail-left {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--lb-green);
-  opacity: 0.9;
+  color: var(--c-primary);
+  opacity: 0.95;
 }
 
 .rail-label {
   writing-mode: vertical-rl;
   transform: rotate(180deg);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  color: var(--c-muted);
   white-space: nowrap;
 }
 
 .rail-badge {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--border);
-  color: var(--text);
-  font-size: 11px;
-  font-weight: 600;
+  gap: 5px;
+  color: var(--c-on-surface);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+.rail-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--c-primary);
 }
 
 .rail-badge:empty {
