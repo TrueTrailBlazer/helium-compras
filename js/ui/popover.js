@@ -5,7 +5,7 @@ import { ICONS } from './icons.js';
 let activeTarget = null;
 let listenersBound = false;
 
-function getPopoverEl() {
+export function getPopoverEl() {
   return document.getElementById('inline-popover');
 }
 
@@ -17,7 +17,7 @@ export function isPopoverOpen() {
 export function closePopover() {
   const el = getPopoverEl();
   if (!el) return;
-  el.classList.remove('open');
+  el.classList.remove('open', 'is-filter-popover', 'is-overflow-menu');
   el.innerHTML = '';
   if (activeTarget) {
     activeTarget.classList.remove('open');
@@ -109,10 +109,16 @@ export function addPopoverOption({ label, icon, color, selected, muted, variant,
   btn.className = cls;
 
   if (color) {
-    const tag = document.createElement('span');
-    tag.className = `tag-btn tag-${sanitizeColor(color)}`;
-    tag.textContent = label;
-    btn.appendChild(tag);
+    const content = document.createElement('span');
+    content.className = 'popover-item-content';
+    const dot = document.createElement('span');
+    dot.className = `dot dot-${sanitizeColor(color)}`;
+    dot.setAttribute('aria-hidden', 'true');
+    const span = document.createElement('span');
+    span.textContent = label;
+    content.appendChild(dot);
+    content.appendChild(span);
+    btn.appendChild(content);
   } else if (icon) {
     const content = document.createElement('span');
     content.className = 'popover-item-content';

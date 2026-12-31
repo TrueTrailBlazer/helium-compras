@@ -293,6 +293,30 @@ export function getTabSource() {
   return state.items.filter((it) => it.status !== 'Comprado');
 }
 
+function matchesFilter(filterVal, itemVal) {
+  if (!filterVal || (Array.isArray(filterVal) && filterVal.length === 0)) return true;
+  if (Array.isArray(filterVal)) {
+    return filterVal.some((v) => (v === '__none__' ? !itemVal : itemVal === v));
+  }
+  return filterVal === '__none__' ? !itemVal : itemVal === filterVal;
+}
+
+export function isFilterValueSelected(field, value) {
+  const cur = state.filterState[field];
+  if (Array.isArray(cur)) return cur.includes(value);
+  return cur === value;
+}
+
+export function getActiveFilterCount() {
+  const fields = ['priority', 'horizon', 'category'];
+  if (state.activeTab !== 'bought') fields.push('status');
+  return fields.reduce((acc, field) => {
+    const val = state.filterState[field];
+    if (Array.isArray(val)) return acc + val.length;
+    return acc + (val ? 1 : 0);
+  }, 0);
+}
+
 export function getFilteredItems() {
   const source = getTabSource();
   const query = state.filterState.search.trim().toLowerCase();
@@ -305,18 +329,10 @@ export function getFilteredItems() {
       const hay = `${it.item} ${it.notes} ${it.link} ${it.category} ${it.priority} ${hLabel} ${it.status} ${customVals}`.toLowerCase();
       if (!hay.includes(query)) return false;
     }
-    if (prio === '__none__' && it.priority) return false;
-    if (prio && prio !== '__none__' && it.priority !== prio) return false;
-
-    if (horizon && it.horizon !== horizon) return false;
-
-    if (cat === '__none__' && it.category) return false;
-    if (cat && cat !== '__none__' && it.category !== cat) return false;
-
-    if (state.activeTab !== 'bought') {
-      if (status === '__none__' && it.status) return false;
-      if (status && status !== '__none__' && it.status !== status) return false;
-    }
+    if (!matchesFilter(prio, it.priority)) return false;
+    if (!matchesFilter(horizon, it.horizon)) return false;
+    if (!matchesFilter(cat, it.category)) return false;
+    if (state.activeTab !== 'bought' && !matchesFilter(status, it.status)) return false;
     return true;
   });
 
@@ -391,8 +407,13 @@ export function getStats(visibleItems = getFilteredItems()) {
 export function setActiveTab(nextTab) {
   if (nextTab === state.activeTab) return;
   state.activeTab = nextTab;
-  if (state.activeTab === 'bought' && state.filterState.status === 'Comprado') {
-    state.filterState.status = '';
+  if (state.activeTab === 'bought') {
+    if (Array.isArray(state.filterState.status)) {
+      const next = state.filterState.status.filter((s) => s !== 'Comprado');
+      state.filterState.status = next.length === 0 ? '' : next;
+    } else if (state.filterState.status === 'Comprado') {
+      state.filterState.status = '';
+    }
   }
   notify();
 }
@@ -406,6 +427,19 @@ export function setViewMode(mode) {
 
 export function setFilter(field, value) {
   state.filterState[field] = value;
+  notify();
+}
+
+export function toggleFilterValue(field, value) {
+  const cur = state.filterState[field];
+  const list = Array.isArray(cur) ? [...cur] : cur ? [cur] : [];
+  const idx = list.indexOf(value);
+  if (idx >= 0) {
+    list.splice(idx, 1);
+  } else {
+    list.push(value);
+  }
+  state.filterState[field] = list.length === 0 ? '' : list;
   notify();
 }
 
@@ -763,7 +797,13 @@ export function renameCategory(index, nextNameRaw) {
   state.trash.forEach((it) => {
     if (it.category === oldName) it.category = nextName;
   });
-  if (state.filterState.category === oldName) state.filterState.category = nextName;
+  if (Array.isArray(state.filterState.category)) {
+    state.filterState.category = state.filterState.category.map((c) =>
+      c === oldName ? nextName : c
+    );
+  } else if (state.filterState.category === oldName) {
+    state.filterState.category = nextName;
+  }
   persistCategories();
   persistItems();
   persistTrash();
@@ -792,7 +832,12 @@ export function removeCategory(index) {
   state.trash.forEach((it) => {
     if (it.category === removed) it.category = '';
   });
-  if (state.filterState.category === removed) state.filterState.category = '';
+  if (Array.isArray(state.filterState.category)) {
+    const next = state.filterState.category.filter((c) => c !== removed);
+    state.filterState.category = next.length === 0 ? '' : next;
+  } else if (state.filterState.category === removed) {
+    state.filterState.category = '';
+  }
   persistCategories();
   persistItems();
   persistTrash();
@@ -894,12 +939,18 @@ function applyParsedData(parsed, nextItems, nextTrash) {
   [...state.items, ...state.trash].forEach((it) => {
     if (it.category) ensureCategoryExists(it.category, 'gray');
   });
-  if (
-    state.filterState.category &&
-    state.filterState.category !== '__none__' &&
-    !state.categories.some((c) => c.name === state.filterState.category)
-  ) {
-    state.filterState.category = '';
+  if (state.filterState.category) {
+    if (Array.isArray(state.filterState.category)) {
+      const next = state.filterState.category.filter(
+        (c) => c === '__none__' || state.categories.some((cat) => cat.name === c)
+      );
+      state.filterState.category = next.length === 0 ? '' : next;
+    } else if (
+      state.filterState.category !== '__none__' &&
+      !state.categories.some((c) => c.name === state.filterState.category)
+    ) {
+      state.filterState.category = '';
+    }
   }
   persistItems();
   persistTrash();

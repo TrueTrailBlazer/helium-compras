@@ -3,6 +3,7 @@ import { parseBRL, formatDeletedAt, sanitizeColor } from '../core/utils.js';
 import { registerOverlay } from '../core/overlays.js';
 import { ICONS } from '../ui/icons.js';
 import {
+  getPopoverEl,
   openPopover,
   closePopover,
   isPopoverOpen,
@@ -22,6 +23,9 @@ import {
   state,
   getColumnDef,
   setFilter,
+  toggleFilterValue,
+  clearFilters,
+  isFilterValueSelected,
   setItemHorizon,
   moveItemToBought,
   moveItemToPending,
@@ -48,6 +52,7 @@ export function initComprasModals() {
   const itemModalClose = document.getElementById('item-modal-close');
   const btnCancelItem = document.getElementById('btn-cancel-item');
   const btnDeleteItem = document.getElementById('btn-delete-item');
+  const btnSaveItem = document.getElementById('btn-save-item');
 
   const fItem = document.getElementById('f-item');
   const fPriorityPills = document.getElementById('f-priority-pills');
@@ -169,6 +174,157 @@ export function initComprasModals() {
         });
       }
     });
+  }
+
+  function openUnifiedFilterPopover(anchorEl) {
+    openPopover(
+      anchorEl,
+      () => {
+        const pop = getPopoverEl();
+        if (!pop) return;
+        pop.classList.add('is-filter-popover');
+
+        const buildContents = () => {
+          pop.innerHTML = '';
+
+          const header = document.createElement('div');
+          header.className = 'fp-header';
+          const title = document.createElement('span');
+          title.className = 'fp-title';
+          title.textContent =
+            state.activeTab === 'pending' && state.viewMode === 'board'
+              ? 'Filtrar quadro'
+              : 'Filtrar lista';
+          const clearBtn = document.createElement('button');
+          clearBtn.type = 'button';
+          clearBtn.className = 'fp-clear';
+          clearBtn.textContent = 'Limpar';
+          clearBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const searchEl = document.getElementById('filter-search');
+            if (searchEl) searchEl.value = '';
+            clearFilters();
+            buildContents();
+          });
+          header.appendChild(title);
+          header.appendChild(clearBtn);
+          pop.appendChild(header);
+
+          const renderSection = (sectionTitle, field, options) => {
+            if (!options.length) return;
+            const sec = document.createElement('div');
+            sec.className = 'fp-section';
+            const lbl = document.createElement('div');
+            lbl.className = 'fp-section-title';
+            lbl.textContent = sectionTitle;
+            sec.appendChild(lbl);
+
+            options.forEach((opt) => {
+              const checked = isFilterValueSelected(field, opt.value);
+              const row = document.createElement('button');
+              row.type = 'button';
+              row.className = `fp-option${checked ? ' is-checked' : ''}`;
+              row.setAttribute('role', 'menuitemcheckbox');
+              row.setAttribute('aria-checked', checked ? 'true' : 'false');
+
+              const left = document.createElement('span');
+              left.className = 'fp-option-left';
+              if (opt.color) {
+                const dot = document.createElement('span');
+                dot.className = `dot dot-${sanitizeColor(opt.color)}`;
+                dot.setAttribute('aria-hidden', 'true');
+                left.appendChild(dot);
+              }
+              const text = document.createElement('span');
+              text.className = 'fp-option-label';
+              text.textContent = opt.label;
+              left.appendChild(text);
+
+              const box = document.createElement('span');
+              box.className = `fp-checkbox${checked ? ' is-checked' : ''}`;
+              box.setAttribute('aria-hidden', 'true');
+              if (checked) box.appendChild(ICONS.check(11));
+
+              row.appendChild(left);
+              row.appendChild(box);
+              row.addEventListener('click', (e) => {
+                e.stopPropagation();
+                toggleFilterValue(field, opt.value);
+                buildContents();
+              });
+              sec.appendChild(row);
+            });
+            pop.appendChild(sec);
+          };
+
+          renderSection(
+            'Prioridade',
+            'priority',
+            PRIORITY_OPTIONS.map((p) => ({ value: p.value, label: p.value, color: p.color }))
+          );
+          renderSection(
+            'Horizonte',
+            'horizon',
+            HORIZON_OPTIONS.map((h) => ({ value: h.value, label: h.label, color: h.color }))
+          );
+          renderSection(
+            'Categoria',
+            'category',
+            state.categories.map((c) => ({ value: c.name, label: c.name, color: c.color }))
+          );
+          if (state.activeTab !== 'bought') {
+            const statusOpts =
+              state.activeTab === 'pending'
+                ? STATUS_OPTIONS.filter((s) => s.value !== 'Comprado')
+                : STATUS_OPTIONS;
+            renderSection(
+              'Status',
+              'status',
+              statusOpts.map((s) => ({ value: s.value, label: s.value, color: s.color }))
+            );
+          }
+        };
+
+        buildContents();
+      },
+      { markExpanded: true }
+    );
+  }
+
+  function openOverflowMenuPopover(anchorEl, { onImport, onExport, onCustomize }) {
+    openPopover(
+      anchorEl,
+      () => {
+        const pop = getPopoverEl();
+        if (pop) pop.classList.add('is-overflow-menu');
+        addPopoverOption({
+          label: 'Importar',
+          icon: ICONS.upload(14),
+          onClick: () => {
+            closePopover();
+            onImport();
+          },
+        });
+        addPopoverOption({
+          label: 'Exportar',
+          icon: ICONS.download(14),
+          onClick: () => {
+            closePopover();
+            onExport();
+          },
+        });
+        addPopoverDivider();
+        addPopoverOption({
+          label: 'Personalizar',
+          icon: ICONS.sliders(14),
+          onClick: () => {
+            closePopover();
+            onCustomize();
+          },
+        });
+      },
+      { markExpanded: true }
+    );
   }
 
   function openFilterPopover(anchorEl, field) {
@@ -354,8 +510,18 @@ export function initComprasModals() {
       const btn = document.createElement('button');
       btn.type = 'button';
       const isActive = opt.value === activeVal;
-      btn.className = `pill-option tag-${sanitizeColor(opt.color)}${isActive ? ' active' : ''}`;
-      btn.textContent = opt.label || opt.value;
+      btn.className = `option-chip${isActive ? ' active' : ''}`;
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', isActive ? 'true' : 'false');
+      if (opt.color && opt.color !== 'gray') {
+        const dot = document.createElement('span');
+        dot.className = `dot dot-${sanitizeColor(opt.color)}`;
+        dot.setAttribute('aria-hidden', 'true');
+        btn.appendChild(dot);
+      }
+      const lbl = document.createElement('span');
+      lbl.textContent = opt.label || opt.value;
+      btn.appendChild(lbl);
       btn.addEventListener('click', () => {
         if (isActive && !allowEmpty) return;
         onSelect(isActive ? '' : opt.value);
@@ -411,17 +577,25 @@ export function initComprasModals() {
       fLink.value = item.link;
       fNotes.value = item.notes;
       btnDeleteItem.hidden = false;
+      if (btnSaveItem) btnSaveItem.textContent = 'Salvar';
     } else {
       editingItemId = null;
       itemModalTitle.textContent = 'Novo item';
       itemForm.reset();
+      const defaultHorizon =
+        typeof state.filterState.horizon === 'string' && state.filterState.horizon
+          ? state.filterState.horizon
+          : Array.isArray(state.filterState.horizon) && state.filterState.horizon.length === 1
+            ? state.filterState.horizon[0]
+            : 'now';
       modalDraft = {
-        priority: 'Desejo',
-        horizon: state.filterState.horizon || 'goal',
+        priority: 'Importante',
+        horizon: defaultHorizon,
         category: '',
-        status: state.activeTab === 'bought' ? 'Comprado' : 'Desejo / Ideia',
+        status: state.activeTab === 'bought' ? 'Comprado' : 'Pesquisando / Cotando',
       };
       btnDeleteItem.hidden = true;
+      if (btnSaveItem) btnSaveItem.textContent = 'Adicionar item';
     }
 
     renderModalPickers();
@@ -705,6 +879,8 @@ export function initComprasModals() {
     openItemModal,
     openEditModeModal,
     openRowActionPopover,
+    openUnifiedFilterPopover,
+    openOverflowMenuPopover,
     openFilterPopover,
     openTagPopover,
   };

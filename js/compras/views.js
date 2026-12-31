@@ -1,40 +1,51 @@
-// --- Modo alternativo de visualização: Quadro Kanban ---
-import { formatBRL, formatDatePT, extractSafeHref, formatLinkLabel, sanitizeColor } from '../core/utils.js';
+// --- Vistas alternativas Stitch: Quadro, Comprados e Excluídos ---
+import {
+  formatBRL,
+  formatDatePT,
+  formatDeletedAt,
+  extractSafeHref,
+  formatLinkLabel,
+  sanitizeColor,
+} from '../core/utils.js';
 import { ICONS } from '../ui/icons.js';
 import { showToast } from '../ui/toast.js';
 import { HORIZON_OPTIONS } from './constants.js';
 import {
   state,
-  getPriorityMeta,
   getStatusMeta,
   getCategoryMeta,
   setItemHorizon,
   quickAddItem,
+  moveItemToPending,
+  restoreFromTrash,
+  deletePermanently,
+  emptyTrash,
 } from './store.js';
 
 let draggedItemId = null;
 
-function createInlineTag(label, color, onClick) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = label ? `tag-btn tag-${sanitizeColor(color)}` : 'tag-btn tag-empty';
-  const text = document.createElement('span');
-  text.className = 'tag-text';
-  text.textContent = label;
-  btn.appendChild(text);
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    onClick(btn);
-  });
-  return btn;
+function createDot(color) {
+  const dot = document.createElement('span');
+  dot.className = `dot dot-${sanitizeColor(color)}`;
+  dot.setAttribute('aria-hidden', 'true');
+  return dot;
 }
 
-function createCheckButton(item, openRowActionPopover) {
+function getPriorityAccentClass(priority) {
+  if (priority === 'Essencial') return 'is-essential';
+  if (priority === 'Importante') return 'is-important';
+  return '';
+}
+
+function createCheckButton(item, openRowActionPopover, { checked = false } = {}) {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = 'row-check-btn';
-  btn.appendChild(ICONS.check(12));
-  btn.title = 'Opções (marcar comprado, editar ou excluir)';
+  btn.className = `row-check-btn${checked ? ' is-checked' : ''}`;
+  btn.title = checked
+    ? 'Opções (voltar para A Comprar, editar ou excluir)'
+    : 'Opções (marcar comprado, editar ou excluir)';
+  btn.setAttribute('aria-label', btn.title);
+  if (checked) btn.appendChild(ICONS.check(11));
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     openRowActionPopover(btn, item);
@@ -42,12 +53,57 @@ function createCheckButton(item, openRowActionPopover) {
   return btn;
 }
 
-// --- Quadro Kanban (3 colunas com drag-and-drop) ---
-export function renderBoardView(
-  container,
-  visibleItems,
-  { openItemModal, openRowActionPopover, openTagPopover }
-) {
+function appendMetadataLine(parent, item, { extraText = '', includeStatus = true } = {}) {
+  const parts = [];
+  if (item.category) parts.push(item.category);
+  if (includeStatus && item.status) parts.push(item.status);
+  if (extraText) parts.push(extraText);
+  if (item.targetDate && !extraText) parts.push(formatDatePT(item.targetDate, state.dateFormat));
+
+  let linkEl = null;
+  if (item.link) {
+    const safeHref = extractSafeHref(item.link);
+    if (safeHref) {
+      linkEl = document.createElement('a');
+      linkEl.className = 'inline-meta-link';
+      linkEl.href = safeHref;
+      linkEl.target = '_blank';
+      linkEl.rel = 'noopener noreferrer';
+      linkEl.title = safeHref;
+      linkEl.textContent = formatLinkLabel(safeHref);
+      linkEl.addEventListener('click', (e) => e.stopPropagation());
+    } else {
+      parts.push(item.link);
+    }
+  }
+
+  if (item.notes) {
+    parts.push(item.notes);
+  }
+
+  if (parts.length === 0 && !linkEl) return;
+
+  const meta = document.createElement('div');
+  meta.className = 'row-meta-line';
+
+  const catMeta = item.category ? getCategoryMeta(item.category) : null;
+  const statusMeta = includeStatus && item.status ? getStatusMeta(item.status) : null;
+  const dotColor = catMeta ? catMeta.color : statusMeta ? statusMeta.color : 'gray';
+  meta.appendChild(createDot(dotColor));
+
+  const textWrap = document.createElement('span');
+  textWrap.className = 'row-meta-text';
+  textWrap.textContent = parts.join(' · ');
+  if (linkEl) {
+    if (parts.length > 0) textWrap.appendChild(document.createTextNode(' · '));
+    textWrap.appendChild(linkEl);
+  }
+  meta.appendChild(textWrap);
+  parent.appendChild(meta);
+}
+
+// --- 1. Quadro Kanban Minimalista (3 colunas sem caixas) ---
+export function renderBoardView(container, visibleItems, { openItemModal, openRowActionPopover }) {
   container.innerHTML = '';
   const grid = document.createElement('div');
   grid.className = 'board-grid';
@@ -56,7 +112,7 @@ export function renderBoardView(
     const colItems = visibleItems.filter((it) => it.horizon === h.value);
     const colSum = colItems.reduce((acc, it) => acc + it.value, 0);
 
-    const col = document.createElement('div');
+    const col = document.createElement('section');
     col.className = `board-col board-col-${h.value}`;
     col.dataset.horizon = h.value;
 
@@ -66,14 +122,18 @@ export function renderBoardView(
 
     const headerLeft = document.createElement('div');
     headerLeft.className = 'board-col-title-wrap';
-    const badge = document.createElement('span');
-    badge.className = `tag-btn tag-${h.color}`;
-    badge.textContent = h.label;
-    const count = document.createElement('span');
-    count.className = 'board-col-count';
-    count.textContent = String(colItems.length);
-    headerLeft.appendChild(badge);
-    headerLeft.appendChild(count);
+    headerLeft.appendChild(createDot(h.color));
+
+    const titleEl = document.createElement('h2');
+    titleEl.className = 'board-col-title';
+    titleEl.textContent = h.label;
+
+    const countEl = document.createElement('span');
+    countEl.className = 'board-col-count';
+    countEl.textContent = String(colItems.length);
+
+    headerLeft.appendChild(titleEl);
+    headerLeft.appendChild(countEl);
 
     const sumEl = document.createElement('span');
     sumEl.className = 'board-col-sum';
@@ -83,22 +143,20 @@ export function renderBoardView(
     header.appendChild(sumEl);
     col.appendChild(header);
 
-    // Zona de cards (drop target)
-    const cardsWrap = document.createElement('div');
-    cardsWrap.className = 'board-cards';
+    // Zona de linhas (drop target)
+    const list = document.createElement('ul');
+    list.className = 'board-list';
 
-    const handleDragOver = (e) => {
+    col.addEventListener('dragover', (e) => {
       if (!draggedItemId) return;
       e.preventDefault();
       if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
       col.classList.add('drag-over');
-    };
-    const handleDragLeave = (e) => {
-      if (!col.contains(e.relatedTarget)) {
-        col.classList.remove('drag-over');
-      }
-    };
-    const handleDrop = (e) => {
+    });
+    col.addEventListener('dragleave', (e) => {
+      if (!col.contains(e.relatedTarget)) col.classList.remove('drag-over');
+    });
+    col.addEventListener('drop', (e) => {
       e.preventDefault();
       col.classList.remove('drag-over');
       const id = draggedItemId || (e.dataTransfer && e.dataTransfer.getData('text/plain'));
@@ -108,157 +166,90 @@ export function renderBoardView(
       if (targetItem && setItemHorizon(targetItem, h.value)) {
         showToast(`Movido para ${h.label}`);
       }
-    };
-
-    col.addEventListener('dragover', handleDragOver);
-    col.addEventListener('dragleave', handleDragLeave);
-    col.addEventListener('drop', handleDrop);
+    });
 
     if (colItems.length === 0) {
-      const empty = document.createElement('div');
+      const empty = document.createElement('li');
       empty.className = 'board-empty';
-      empty.textContent = 'Arraste um item para cá ou adicione abaixo';
-      cardsWrap.appendChild(empty);
+      empty.textContent = 'Nenhum item aqui ainda';
+      list.appendChild(empty);
     } else {
       colItems.forEach((item) => {
-        const card = document.createElement('article');
-        card.className = 'board-card';
-        card.draggable = true;
-        card.dataset.id = item.id;
+        const li = document.createElement('li');
+        li.className = 'board-row';
+        li.draggable = true;
+        li.dataset.id = item.id;
 
-        card.addEventListener('dragstart', (e) => {
+        const accentClass = getPriorityAccentClass(item.priority);
+        if (accentClass) {
+          const bar = document.createElement('span');
+          bar.className = `priority-bar ${accentClass}`;
+          bar.setAttribute('aria-hidden', 'true');
+          li.appendChild(bar);
+        }
+
+        li.addEventListener('dragstart', (e) => {
           draggedItemId = item.id;
-          card.classList.add('dragging');
+          li.classList.add('dragging');
           if (e.dataTransfer) {
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', item.id);
           }
         });
-        card.addEventListener('dragend', () => {
+        li.addEventListener('dragend', () => {
           draggedItemId = null;
-          card.classList.remove('dragging');
+          li.classList.remove('dragging');
           grid.querySelectorAll('.board-col').forEach((c) => c.classList.remove('drag-over'));
         });
-        card.addEventListener('click', () => openItemModal(item));
+        li.addEventListener('click', () => openItemModal(item));
 
         const top = document.createElement('div');
-        top.className = 'board-card-top';
-        top.appendChild(createCheckButton(item, openRowActionPopover));
+        top.className = 'row-top-line';
+
+        const left = document.createElement('div');
+        left.className = 'row-title-wrap';
+        left.appendChild(createCheckButton(item, openRowActionPopover));
 
         const title = document.createElement('span');
-        title.className = 'board-card-title';
+        title.className = 'row-title';
         title.textContent = item.item;
-        top.appendChild(title);
+        left.appendChild(title);
+
+        top.appendChild(left);
 
         if (item.value > 0) {
           const val = document.createElement('span');
-          val.className = 'board-card-val';
+          val.className = 'row-price';
           val.textContent = formatBRL(item.value);
           top.appendChild(val);
         }
-        card.appendChild(top);
 
-        const tags = document.createElement('div');
-        tags.className = 'board-card-tags';
-        tags.appendChild(
-          createInlineTag(h.label, h.color, (btn) => openTagPopover(btn, item, 'horizon'))
-        );
-        if (item.priority) {
-          const pMeta = getPriorityMeta(item.priority);
-          tags.appendChild(
-            createInlineTag(item.priority, pMeta ? pMeta.color : 'gray', (btn) =>
-              openTagPopover(btn, item, 'priority')
-            )
-          );
-        }
-        if (item.category) {
-          const cMeta = getCategoryMeta(item.category);
-          tags.appendChild(
-            createInlineTag(item.category, cMeta ? cMeta.color : 'gray', (btn) =>
-              openTagPopover(btn, item, 'category')
-            )
-          );
-        }
-        if (item.status) {
-          const sMeta = getStatusMeta(item.status);
-          tags.appendChild(
-            createInlineTag(item.status, sMeta ? sMeta.color : 'gray', (btn) =>
-              openTagPopover(btn, item, 'status')
-            )
-          );
-        }
-        if (tags.children.length > 0) {
-          card.appendChild(tags);
-        }
-
-        if (item.link || item.targetDate || item.notes) {
-          const foot = document.createElement('div');
-          foot.className = 'board-card-foot';
-
-          if (item.link) {
-            const safeHref = extractSafeHref(item.link);
-            if (safeHref) {
-              const a = document.createElement('a');
-              a.className = 'cell-link-anchor board-card-link';
-              a.href = safeHref;
-              a.target = '_blank';
-              a.rel = 'noopener noreferrer';
-              a.title = safeHref;
-              a.appendChild(ICONS.link(13));
-              const lbl = document.createElement('span');
-              lbl.className = 'cell-link-label';
-              lbl.textContent = formatLinkLabel(safeHref);
-              a.appendChild(lbl);
-              a.appendChild(ICONS.externalLink(11));
-              a.addEventListener('click', (e) => e.stopPropagation());
-              foot.appendChild(a);
-            } else {
-              const loc = document.createElement('span');
-              loc.className = 'board-card-meta';
-              loc.textContent = item.link;
-              foot.appendChild(loc);
-            }
-          }
-
-          if (item.targetDate) {
-            const d = document.createElement('span');
-            d.className = 'board-card-meta';
-            d.textContent = formatDatePT(item.targetDate, state.dateFormat);
-            foot.appendChild(d);
-          }
-
-          if (item.notes) {
-            const n = document.createElement('span');
-            n.className = 'board-card-notes';
-            n.textContent = item.notes;
-            foot.appendChild(n);
-          }
-
-          card.appendChild(foot);
-        }
-
-        cardsWrap.appendChild(card);
+        li.appendChild(top);
+        appendMetadataLine(li, item);
+        list.appendChild(li);
       });
     }
 
-    col.appendChild(cardsWrap);
+    col.appendChild(list);
 
-    // Captura rápida no rodapé de cada coluna
+    // Captura rápida no rodapé da coluna
     const quickForm = document.createElement('form');
-    quickForm.className = 'board-quick-form';
-    const quickPlus = document.createElement('span');
-    quickPlus.className = 'board-quick-plus';
-    quickPlus.textContent = '+';
-    const quickInput = document.createElement('input');
-    quickInput.type = 'text';
-    quickInput.placeholder = `Adicionar em ${h.label}...`;
-    quickInput.autocomplete = 'off';
-    quickForm.appendChild(quickPlus);
-    quickForm.appendChild(quickInput);
+    quickForm.className = 'inline-quick-add';
+    const plus = document.createElement('span');
+    plus.className = 'inline-quick-plus';
+    plus.setAttribute('aria-hidden', 'true');
+    plus.textContent = '+';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = `Adicionar em ${h.label}...`;
+    input.setAttribute('aria-label', `Adicionar item em ${h.label}`);
+    input.autocomplete = 'off';
+    quickForm.appendChild(plus);
+    quickForm.appendChild(input);
     quickForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (quickAddItem(quickInput.value, h.value)) {
-        quickInput.value = '';
+      if (quickAddItem(input.value, h.value)) {
+        input.value = '';
       }
     });
     col.appendChild(quickForm);
@@ -267,4 +258,192 @@ export function renderBoardView(
   });
 
   container.appendChild(grid);
+}
+
+// --- 2. Tela Comprados (lista plana minimalista) ---
+export function renderBoughtView(container, visibleItems, { openItemModal, openRowActionPopover }) {
+  container.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.className = 'flat-list-view';
+
+  const totalSum = visibleItems.reduce((acc, it) => acc + it.value, 0);
+
+  const header = document.createElement('div');
+  header.className = 'board-col-header';
+  const left = document.createElement('div');
+  left.className = 'board-col-title-wrap';
+  left.appendChild(createDot('green'));
+  const title = document.createElement('h2');
+  title.className = 'board-col-title';
+  title.textContent = 'Itens concluídos';
+  const count = document.createElement('span');
+  count.className = 'board-col-count';
+  count.textContent = String(visibleItems.length);
+  left.appendChild(title);
+  left.appendChild(count);
+
+  const sum = document.createElement('span');
+  sum.className = 'board-col-sum is-bright';
+  sum.textContent = formatBRL(totalSum);
+  header.appendChild(left);
+  header.appendChild(sum);
+  wrap.appendChild(header);
+
+  const list = document.createElement('ul');
+  list.className = 'flat-list';
+
+  if (visibleItems.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'board-empty';
+    empty.textContent = 'Nenhum item comprado por aqui ainda.';
+    list.appendChild(empty);
+  } else {
+    visibleItems.forEach((item) => {
+      const li = document.createElement('li');
+      li.className = 'flat-row';
+      li.addEventListener('click', () => openItemModal(item));
+
+      const top = document.createElement('div');
+      top.className = 'row-top-line';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'row-title-wrap';
+      titleWrap.appendChild(createCheckButton(item, openRowActionPopover, { checked: true }));
+      const itemName = document.createElement('span');
+      itemName.className = 'row-title is-done';
+      itemName.textContent = item.item;
+      titleWrap.appendChild(itemName);
+
+      const right = document.createElement('div');
+      right.className = 'row-right-actions';
+
+      const undoBtn = document.createElement('button');
+      undoBtn.type = 'button';
+      undoBtn.className = 'row-inline-action row-hover-action';
+      undoBtn.textContent = 'Desfazer';
+      undoBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        moveItemToPending(item);
+      });
+
+      const price = document.createElement('span');
+      price.className = 'row-price';
+      price.textContent = formatBRL(item.value);
+
+      right.appendChild(undoBtn);
+      right.appendChild(price);
+
+      top.appendChild(titleWrap);
+      top.appendChild(right);
+      li.appendChild(top);
+
+      const dateLabel = item.targetDate
+        ? `Comprado em ${formatDatePT(item.targetDate, state.dateFormat)}`
+        : 'Comprado';
+      appendMetadataLine(li, item, { extraText: dateLabel, includeStatus: false });
+      list.appendChild(li);
+    });
+  }
+
+  wrap.appendChild(list);
+  container.appendChild(wrap);
+}
+
+// --- 3. Tela Excluídos (lista plana com restaurar / excluir) ---
+export function renderTrashView(container, visibleItems) {
+  container.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.className = 'flat-list-view';
+
+  const header = document.createElement('div');
+  header.className = 'board-col-header';
+  const left = document.createElement('div');
+  left.className = 'board-col-title-wrap';
+  left.appendChild(createDot('red'));
+  const title = document.createElement('h2');
+  title.className = 'board-col-title';
+  title.textContent = 'Itens descartados';
+  const count = document.createElement('span');
+  count.className = 'board-col-count';
+  count.textContent = String(visibleItems.length);
+  left.appendChild(title);
+  left.appendChild(count);
+  header.appendChild(left);
+
+  if (state.trash.length > 0) {
+    const emptyBtn = document.createElement('button');
+    emptyBtn.type = 'button';
+    emptyBtn.className = 'row-inline-action is-danger-hover';
+    emptyBtn.textContent = 'Esvaziar lixeira';
+    emptyBtn.addEventListener('click', emptyTrash);
+    header.appendChild(emptyBtn);
+  }
+  wrap.appendChild(header);
+
+  const list = document.createElement('ul');
+  list.className = 'flat-list';
+
+  if (visibleItems.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'board-empty';
+    empty.textContent =
+      state.trash.length === 0
+        ? 'Nenhum item excluído. Itens excluídos ficam salvos aqui por precaução.'
+        : 'Nenhum item excluído corresponde aos filtros atuais.';
+    list.appendChild(empty);
+  } else {
+    visibleItems.forEach((item) => {
+      const li = document.createElement('li');
+      li.className = 'flat-row is-trash';
+
+      const top = document.createElement('div');
+      top.className = 'row-top-line';
+
+      const titleWrap = document.createElement('div');
+      titleWrap.className = 'row-title-wrap';
+      const trashIcon = document.createElement('span');
+      trashIcon.className = 'trash-row-icon';
+      trashIcon.appendChild(ICONS.trash(14));
+      titleWrap.appendChild(trashIcon);
+
+      const itemName = document.createElement('span');
+      itemName.className = 'row-title is-muted';
+      itemName.textContent = item.item;
+      titleWrap.appendChild(itemName);
+
+      const right = document.createElement('div');
+      right.className = 'row-right-actions';
+
+      const restoreBtn = document.createElement('button');
+      restoreBtn.type = 'button';
+      restoreBtn.className = 'row-inline-action is-success-hover';
+      restoreBtn.textContent = 'Restaurar';
+      restoreBtn.addEventListener('click', () => restoreFromTrash(item));
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'row-inline-action is-danger-hover';
+      deleteBtn.textContent = 'Excluir';
+      deleteBtn.addEventListener('click', () => deletePermanently(item));
+
+      const price = document.createElement('span');
+      price.className = 'row-price is-muted';
+      price.textContent = formatBRL(item.value);
+
+      right.appendChild(restoreBtn);
+      right.appendChild(deleteBtn);
+      right.appendChild(price);
+
+      top.appendChild(titleWrap);
+      top.appendChild(right);
+      li.appendChild(top);
+
+      const delText = item.deletedAt ? `Excluído em ${formatDeletedAt(item.deletedAt)}` : 'Excluído';
+      appendMetadataLine(li, item, { extraText: delText, includeStatus: false });
+      list.appendChild(li);
+    });
+  }
+
+  wrap.appendChild(list);
+  container.appendChild(wrap);
 }

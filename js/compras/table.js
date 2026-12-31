@@ -50,12 +50,16 @@ function syncTableWidth(table) {
 
 function createTagButton(label, color, emptyPlaceholder, readOnly, onClick) {
   if (readOnly) {
-    if (!label) return document.createTextNode('');
+    if (!label) return document.createTextNode('—');
     const span = document.createElement('span');
-    span.className = `tag-btn tag-${sanitizeColor(color)}`;
+    span.className = 'cell-dot-btn is-readonly';
+    const dot = document.createElement('span');
+    dot.className = `dot dot-${sanitizeColor(color)}`;
+    dot.setAttribute('aria-hidden', 'true');
     const text = document.createElement('span');
-    text.className = 'tag-text';
+    text.className = 'cell-dot-text';
     text.textContent = label;
+    span.appendChild(dot);
     span.appendChild(text);
     return span;
   }
@@ -63,15 +67,20 @@ function createTagButton(label, color, emptyPlaceholder, readOnly, onClick) {
   const btn = document.createElement('button');
   btn.type = 'button';
   if (label) {
-    btn.className = `tag-btn tag-${sanitizeColor(color)}`;
+    btn.className = 'cell-dot-btn';
+    const dot = document.createElement('span');
+    dot.className = `dot dot-${sanitizeColor(color)}`;
+    dot.setAttribute('aria-hidden', 'true');
     const span = document.createElement('span');
-    span.className = 'tag-text';
+    span.className = 'cell-dot-text';
     span.textContent = label;
     btn.title = label;
+    btn.appendChild(dot);
     btn.appendChild(span);
   } else {
-    btn.className = 'tag-btn tag-empty';
-    btn.textContent = emptyPlaceholder;
+    btn.className = 'cell-dot-btn is-empty';
+    btn.textContent = '—';
+    btn.title = emptyPlaceholder;
   }
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -449,14 +458,10 @@ function buildCell(key, item, isTrash, openTagPopover) {
       td.className = 'editable-cell';
       td.title = 'Clique para editar o nome';
     }
-    const itemWrap = document.createElement('div');
-    itemWrap.className = 'item-cell';
-    itemWrap.appendChild(ICONS.cart(14, 'item-cart'));
     const nameSpan = document.createElement('span');
     nameSpan.className = 'item-name-text';
     nameSpan.textContent = item.item;
-    itemWrap.appendChild(nameSpan);
-    td.appendChild(itemWrap);
+    td.appendChild(nameSpan);
     if (!isTrash) {
       td.addEventListener('click', () =>
         startTextCellEdit(td, item, 'item', { required: true, isItem: true })
@@ -637,19 +642,29 @@ export function renderTable(visibleItems, { openRowActionPopover, openTagPopover
 
     const tdCheck = document.createElement('td');
     tdCheck.className = 'check-cell';
+    if (item.priority === 'Essencial') {
+      const bar = document.createElement('span');
+      bar.className = 'priority-bar is-essential';
+      bar.setAttribute('aria-hidden', 'true');
+      tdCheck.appendChild(bar);
+    } else if (item.priority === 'Importante') {
+      const bar = document.createElement('span');
+      bar.className = 'priority-bar is-important';
+      bar.setAttribute('aria-hidden', 'true');
+      tdCheck.appendChild(bar);
+    }
     const checkBtn = document.createElement('button');
     checkBtn.type = 'button';
     if (state.activeTab === 'bought') {
-      checkBtn.className = 'row-check-btn is-bought';
-      checkBtn.appendChild(ICONS.check(12));
+      checkBtn.className = 'row-check-btn is-checked';
+      checkBtn.appendChild(ICONS.check(11));
       checkBtn.title = 'Opções (voltar para A Comprar, editar ou excluir)';
     } else if (isTrash) {
       checkBtn.className = 'row-check-btn is-trash';
-      checkBtn.appendChild(ICONS.restore(12));
+      checkBtn.appendChild(ICONS.restore(11));
       checkBtn.title = 'Opções (restaurar ou excluir permanentemente)';
     } else {
       checkBtn.className = 'row-check-btn';
-      checkBtn.appendChild(ICONS.check(12));
       checkBtn.title = 'Opções (marcar comprado, editar ou excluir)';
     }
     checkBtn.addEventListener('click', (e) => {
