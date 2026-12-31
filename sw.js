@@ -1,5 +1,5 @@
 // --- Service Worker do PWA (network-first para assets locais, nunca cacheia API externa) ---
-const CACHE_NAME = 'helium-compras-pwa-v4';
+const CACHE_NAME = 'helium-compras-pwa-v5';
 
 const PRECACHE_ASSETS = [
   './',

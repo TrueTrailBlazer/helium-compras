@@ -9,6 +9,23 @@
   z-index: 20;
 }
 
+body:not(.view-compras):not([data-home-layout="top-dock"]) .top-controls,
+body:not(.view-compras):not([data-home-layout="top-dock"]) .theme-popover {
+  right: 76px;
+}
+
+body:not(.view-compras)[data-home-layout="top-dock"] .top-controls {
+  top: 15px;
+  right: 20px;
+}
+
+@media (max-width: 640px) {
+  body:not(.view-compras):not([data-home-layout="top-dock"]) .top-controls,
+  body:not(.view-compras):not([data-home-layout="top-dock"]) .theme-popover {
+    right: 56px;
+  }
+}
+
 .theme-btn {
   display: inline-flex;
   align-items: center;
