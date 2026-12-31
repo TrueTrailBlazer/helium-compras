@@ -112,21 +112,19 @@ body.compras-only .views-track {
 }
 
 .side-rail-right {
-  top: 0;
+  top: 64px;
   right: 0;
-  bottom: 0;
-  width: 56px;
+  bottom: 16px;
+  width: 48px;
   border: none;
-  border-left: 1px solid var(--c-hairline);
-  border-radius: 0;
-  background: transparent;
-  backdrop-filter: none;
+  border-radius: 16px 0 0 16px;
+  background: rgba(20, 22, 25, 0.52);
+  backdrop-filter: blur(10px);
 }
 
 .side-rail-right:hover {
-  width: 56px;
-  background: var(--c-hover);
-  border-left-color: var(--c-hairline);
+  width: 54px;
+  background: rgba(20, 22, 25, 0.78);
 }
 
 body.view-compras .side-rail-right {
@@ -136,23 +134,22 @@ body.view-compras .side-rail-right {
 }
 
 .side-rail-left {
-  top: 0;
+  top: 16px;
   left: 0;
-  bottom: 0;
-  width: 26px;
+  bottom: 16px;
+  width: 28px;
   border: none;
-  border-right: 1px solid var(--c-hairline);
-  border-radius: 0;
-  background: transparent;
-  backdrop-filter: none;
+  border-radius: 0 14px 14px 0;
+  background: rgba(20, 22, 25, 0.52);
+  backdrop-filter: blur(10px);
   opacity: 0;
   pointer-events: none;
   transform: translateX(-100%);
 }
 
 .side-rail-left:hover {
-  width: 32px;
-  background: var(--c-hover);
+  width: 34px;
+  background: rgba(20, 22, 25, 0.78);
 }
 
 body.view-compras .side-rail-left {

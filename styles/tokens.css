@@ -59,8 +59,8 @@
   --c-muted: #8B929A;
   --c-hover: #141619;
   --c-elevated: #1B1C1E;
-  --c-hairline: #1C1E21;
-  --c-outline-variant: #26282C;
+  --c-hairline: rgba(255, 255, 255, 0.07);
+  --c-outline-variant: rgba(255, 255, 255, 0.14);
   --c-primary: #26C289;
   --c-on-primary: #002113;
   --c-accent: #4EDEA3;

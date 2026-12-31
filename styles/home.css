@@ -219,19 +219,20 @@ body.view-compras .home-ambient-glow {
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--c-hairline);
-  background: var(--c-hover);
+  border-radius: 8px;
+  border: none;
+  background: rgba(20, 22, 25, 0.72);
+  backdrop-filter: blur(10px);
   color: var(--c-muted);
   font-family: var(--font-ui);
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: border-color 0.12s ease-out, color 0.12s ease-out;
+  transition: background-color 0.12s ease-out, color 0.12s ease-out;
 }
 
 .home-dock-compras:hover {
-  border-color: var(--c-outline-variant);
+  background: rgba(27, 28, 30, 0.88);
   color: var(--c-on-surface);
 }
 
@@ -338,26 +339,31 @@ body.view-compras .home-ambient-glow {
   width: 100%;
   display: flex;
   align-items: center;
-  background: var(--c-hover);
-  border: 1px solid var(--c-hairline);
+  background: rgba(20, 22, 25, 0.72);
+  backdrop-filter: blur(10px);
+  border: none;
   border-radius: 8px;
   padding: 0 16px;
   height: 48px;
   gap: 12px;
-  transition: border-color 0.12s ease-out, background-color 0.12s ease-out;
+  transition: background-color 0.12s ease-out, box-shadow 0.12s ease-out;
 }
 
-.search-box:hover,
+.search-box:hover {
+  background: rgba(27, 28, 30, 0.84);
+}
+
 .search-box:focus-within {
-  border-color: var(--c-outline-variant);
+  background: rgba(27, 28, 30, 0.9);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
 }
 
 .search-box.letterboxd:focus-within {
-  border-color: rgba(38, 194, 137, 0.55);
+  box-shadow: 0 0 0 1px rgba(38, 194, 137, 0.55);
 }
 
 .search-box.youtube:focus-within {
-  border-color: rgba(255, 84, 81, 0.55);
+  box-shadow: 0 0 0 1px rgba(255, 84, 81, 0.55);
 }
 
 .search-icon {
@@ -404,19 +410,19 @@ body.view-compras .home-ambient-glow {
   font-size: 12px;
   font-weight: 500;
   color: var(--c-muted);
-  background: var(--c-elevated);
-  border: 1px solid var(--c-hairline);
+  background: rgba(255, 255, 255, 0.06);
+  border: none;
   border-radius: 5px;
   padding: 4px 8px;
   cursor: pointer;
   flex-shrink: 0;
-  transition: color 0.12s ease-out, border-color 0.12s ease-out;
+  transition: color 0.12s ease-out, background-color 0.12s ease-out;
   font-family: var(--font-ui);
 }
 
 .direct-toggle:hover {
   color: var(--c-on-surface);
-  border-color: var(--c-outline-variant);
+  background: rgba(255, 255, 255, 0.11);
 }
 
 .direto-dot {
@@ -447,8 +453,7 @@ body.view-compras .home-ambient-glow {
   font-size: 12px;
   font-weight: 500;
   color: var(--c-muted);
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--c-hairline);
+  padding-bottom: 4px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -466,19 +471,19 @@ body.view-compras .home-ambient-glow {
   align-items: center;
   gap: 10px;
   padding: 10px 16px;
-  background: var(--c-hover);
-  border: 1px solid var(--c-hairline);
+  background: rgba(20, 22, 25, 0.72);
+  backdrop-filter: blur(10px);
+  border: none;
   border-radius: 8px;
   text-decoration: none;
   color: var(--c-on-surface);
   cursor: pointer;
   min-height: 44px;
-  transition: border-color 0.12s ease-out, background-color 0.12s ease-out;
+  transition: background-color 0.12s ease-out;
 }
 
 .shortcut-card:hover {
-  border-color: var(--c-outline-variant);
-  background: var(--c-elevated);
+  background: rgba(27, 28, 30, 0.88);
 }
 
 .shortcut-icon {
@@ -539,13 +544,13 @@ body.view-compras .home-ambient-glow {
 }
 
 .shortcut-add {
-  background: transparent;
+  background: rgba(255, 255, 255, 0.05);
   color: var(--c-muted);
 }
 
 .shortcut-add:hover {
   color: var(--c-on-surface);
-  background: var(--c-hover);
+  background: rgba(255, 255, 255, 0.09);
 }
 
 .shortcut-add .shortcut-icon {
@@ -563,14 +568,19 @@ body.view-compras .home-ambient-glow {
   align-items: center;
   gap: 10px;
   border-radius: 8px;
-  background: var(--c-hover);
-  border: 1px solid var(--c-hairline);
-  transition: border-color 0.12s ease-out;
+  background: rgba(20, 22, 25, 0.72);
+  backdrop-filter: blur(10px);
+  border: none;
+  transition: background-color 0.12s ease-out, box-shadow 0.12s ease-out;
 }
 
-.quick-capture-pill:hover,
+.quick-capture-pill:hover {
+  background: rgba(27, 28, 30, 0.84);
+}
+
 .quick-capture-pill:focus-within {
-  border-color: var(--c-outline-variant);
+  background: rgba(27, 28, 30, 0.9);
+  box-shadow: 0 0 0 1px rgba(38, 194, 137, 0.45);
 }
 
 .quick-capture-plus {
@@ -681,7 +691,6 @@ body[data-home-layout="asymmetric"] .home-canvas .header {
   align-items: flex-start;
   text-align: left;
   padding-right: 32px;
-  border-right: 1px solid var(--c-hairline);
 }
 
 body[data-home-layout="asymmetric"] .home-canvas .sub-header {
@@ -692,7 +701,6 @@ body[data-home-layout="asymmetric"] .home-canvas .shortcuts-section {
   grid-column: 1;
   grid-row: 3;
   padding-right: 32px;
-  border-right: 1px solid var(--c-hairline);
 }
 
 body[data-home-layout="asymmetric"] .home-canvas .shortcuts-grid {
@@ -738,7 +746,6 @@ body[data-home-layout="top-dock"] .home-canvas .sub-header {
   justify-self: stretch;
   justify-content: flex-start;
   padding: 16px 190px 16px 32px;
-  border-bottom: 1px solid var(--c-hairline);
   min-height: 64px;
 }
 
